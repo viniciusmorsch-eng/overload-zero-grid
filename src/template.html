@@ -123,7 +123,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink)}
       <p class="sub" id="daySub"></p>
       <div class="bar">
         <select id="dMonth" aria-label="Mês do gráfico" style="width:auto"></select>
-        <div class="seg" role="group" aria-label="Tipo de dia"><button type="button" data-mode="clear" aria-pressed="true">Dia de céu limpo</button><button type="button" data-mode="avg" aria-pressed="false">Média do mês</button></div>
+        <div class="seg" role="group" aria-label="Tipo de dia"><button type="button" data-mode="clear" aria-pressed="true">Dia de céu limpo</button><button type="button" data-mode="avg" aria-pressed="false">Dia médio</button></div>
       </div>
       <div class="legend"><span><i style="background:var(--on)"></i>On-grid entregue</span><span><i style="background:var(--zg)"></i>Zero grid aproveitado</span><span><i style="background:url(#hatch);background:repeating-linear-gradient(45deg,var(--clip) 0 2px,transparent 2px 6px)"></i>Perdida (clipping + limitação do zero grid)</span><span><i style="height:2px;background:var(--ink)"></i>Carga (dia útil)</span></div>
       <div class="pair" style="margin-top:10px">
@@ -322,10 +322,17 @@ const nice=(mx,n)=>{const r=Math.abs(mx/n);if(!isFinite(r)||r<=0)return 1;const 
 const ticks=(lo,hi,st)=>{const k=Math.min(60,Math.max(0,Math.round((hi-lo)/st)));return Array.from({length:k+1},(_,i)=>lo+i*st)};
 const area=(xs,top,bot)=>`M${xs.map((x,i)=>x+','+top[i].toFixed(1)).join('L')}L${xs.map((x,i)=>x+','+bot[i].toFixed(1)).reverse().join('L')}Z`;
 const I0=30,I1=126;
+// mês 0–11, ou 12 = média anual (meses ponderados pelos dias)
+function daySer(p,P,c,m,mode){
+  if(m<12)return daySeries(p,P,c,m,mode);
+  const R={on:new Float64Array(ST),zu:new Float64Array(ST),loss:new Float64Array(ST),load:new Float64Array(ST)};
+  for(let k=0;k<12;k++){const d=daySeries(p,P,c,k,mode),w=MD[k]/365;for(let i=0;i<ST;i++){R.on[i]+=d.on[i]*w;R.zu[i]+=d.zu[i]*w;R.loss[i]+=d.loss[i]*w;R.load[i]+=d.load[i]*w;}}
+  return R;
+}
 let dayData=null;
 function drawDay(){
   const {p,P,cB}=last, cA=cfgA();
-  const dA=daySeries(p,P,cA,dMonth,dayMode), dB=daySeries(p,P,cB,dMonth,dayMode);
+  const dA=daySer(p,P,cA,dMonth,dayMode), dB=daySer(p,P,cB,dMonth,dayMode);
   let ymax=0; for(let i=I0;i<I1;i++){ymax=Math.max(ymax,dA.on[i]+dA.loss[i],dB.on[i]+dB.zu[i]+dB.loss[i],dA.load[i]);}
   if(!(ymax>0))ymax=1; const st=nice(ymax*1.05,4); ymax=Math.ceil(ymax*1.05/st)*st;
   dayData={dA,dB};
@@ -333,7 +340,7 @@ function drawDay(){
   let pk=I0; for(let i=I0;i<I1;i++)if(dA.on[i]+dA.loss[i]>dA.on[pk]+dA.loss[pk])pk=i;
   readDay(pk);
   const eA=sum(dA.on)*DT, eB=(sum(dB.on)+sum(dB.zu))*DT, lA=sum(dA.loss)*DT, lB=sum(dB.loss)*DT;
-  $('daySub').textContent=`${MES[dMonth]}, ${dayMode==='clear'?'dia de céu limpo':'média dos dias do mês'}: A entrega ${fmt(eA)} kWh e perde ${fmt(lA)} kWh; B entrega ${fmt(eB)} kWh e perde ${fmt(lB)} kWh.`;
+  $('daySub').textContent=`${dMonth<12?MES[dMonth]+', '+(dayMode==='clear'?'dia de céu limpo':'dia médio do mês'):'Média anual, '+(dayMode==='clear'?'dia de céu limpo médio dos 12 meses':'dia médio do ano')}, em dia útil: A entrega ${fmt(eA)} kWh e perde ${fmt(lA)} kWh; B entrega ${fmt(eB)} kWh e perde ${fmt(lB)} kWh.`;
 }
 const sum=a=>a.reduce((s,v)=>s+v,0);
 function panel(s,d,ymax,st,lim){
@@ -346,7 +353,7 @@ function panel(s,d,ymax,st,lim){
   const ev=W<420?4:2; for(let h=6;h<=20;h+=ev)g+=`<text x="${X(h/DT-.5)}" y="${H-6}" text-anchor="middle">${h}h</text>`;
   g+=`<path d="${area(xs,y1,y0)}" fill="var(--on)"/><path d="${area(xs,y2,y1)}" fill="var(--zg)"/><path d="${area(xs,y3,y2)}" fill="url(#hatch)"/>`;
   g+=`<path d="M${idx.map(i=>X(i).toFixed(1)+','+Y(d.load[i]).toFixed(1)).join('L')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
-  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--ink)" stroke-dasharray="4 4" stroke-width="1"/><text x="${L+6}" y="${Y(lim)-6}">limite CA on-grid ${fmt(lim,1)} kW</text>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--ink)" stroke-dasharray="4 4" stroke-width="1"/><text x="${W-R-4}" y="${Y(lim)>T+24?Y(lim)-6:Y(lim)+15}" text-anchor="end">limite CA on-grid ${fmt(lim,1)} kW</text>`;
   g+=`<text x="${L}" y="${T+4}" text-anchor="start" dy="0" style="font-size:12px">kW</text><line class="xh" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/>`;
   s.innerHTML=g;
   s.onpointermove=e=>{const r=s.getBoundingClientRect(), f=(e.clientX-r.left-L)/(W-L-R), i=Math.min(I1-1,Math.max(I0,Math.round(I0+f*(I1-I0)-.5)));readDay(i);};
@@ -409,7 +416,7 @@ $('inputs').addEventListener('paste',e=>{
   vals.forEach((v,k)=>{const el=g?$(g+(i0+k)):$('h'+(i0+k)); if(el&&i0+k<max)el.value=v;});
   if(!g)$('pre').value='cus'; later();
 });
-$('dMonth').innerHTML=MES.map((m,i)=>`<option value="${i}">${['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][i]}</option>`).join('');
+$('dMonth').innerHTML=MES.map((m,i)=>`<option value="${i}">${['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][i]}</option>`).join('')+'<option value="12">Média anual</option>';
 $('dMonth').onchange=e=>{dMonth=+e.target.value;drawDay()};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{dayMode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawDay()});
 document.querySelectorAll('[data-met]').forEach(b=>b.onclick=()=>{met=b.dataset.met;document.querySelectorAll('[data-met]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
