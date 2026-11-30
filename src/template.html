@@ -36,6 +36,7 @@ h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:
 #inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:6px}
 .res{display:grid;gap:28px}
 details.sec{border-top:1px solid var(--line);padding:4px 0 10px}
+.m-med .only-det,.m-det .only-med{display:none}
 details.sec>summary{font:700 17px/1.3 Archivo,sans-serif;padding:12px 0;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
 details.sec>summary::after{content:"+";font-weight:400;color:var(--mut)}
 details.sec[open]>summary::after{content:"–"}
@@ -177,16 +178,16 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink)}
 
 const MES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const PRE={
-  ind1:{n:'Indústria 1 turno (7h–17h)',s:[.12,.12,.12,.12,.12,.12,.3,1,1,1,1,.75,.9,1,1,1,1,.45,.15,.12,.12,.12,.12,.12]},
-  com:{n:'Comercial (8h–18h)',s:[.15,.15,.15,.15,.15,.15,.2,.5,1,1,1,1,.9,1,1,1,1,1,.55,.25,.15,.15,.15,.15]},
-  ind2:{n:'Indústria 2 turnos (6h–22h)',s:[.15,.15,.15,.15,.15,.35,1,1,1,1,1,.85,.85,1,1,1,1,1,1,1,1,1,.4,.15]},
-  sup:{n:'Supermercado / refrigeração',s:[.55,.55,.55,.55,.55,.55,.7,.85,1,1,1,1,1,1,1,1,1,1,1,1,1,.9,.7,.6]},
-  c24:{n:'Contínua 24 h',s:Array(24).fill(1)},
-  res:{n:'Residencial',s:[.3,.25,.25,.25,.25,.3,.45,.5,.4,.35,.35,.4,.45,.4,.35,.35,.4,.6,.9,1,.95,.8,.6,.4]},
+  ind1:{n:'Indústria 1 turno (7h–17h)',we:25,s:[.12,.12,.12,.12,.12,.12,.3,1,1,1,1,.75,.9,1,1,1,1,.45,.15,.12,.12,.12,.12,.12]},
+  com:{n:'Comercial (8h–18h)',we:40,s:[.15,.15,.15,.15,.15,.15,.2,.5,1,1,1,1,.9,1,1,1,1,1,.55,.25,.15,.15,.15,.15]},
+  ind2:{n:'Indústria 2 turnos (6h–22h)',we:30,s:[.15,.15,.15,.15,.15,.35,1,1,1,1,1,.85,.85,1,1,1,1,1,1,1,1,1,.4,.15]},
+  sup:{n:'Supermercado / refrigeração',we:100,s:[.55,.55,.55,.55,.55,.55,.7,.85,1,1,1,1,1,1,1,1,1,1,1,1,1,.9,.7,.6]},
+  c24:{n:'Contínua 24 h',we:100,s:Array(24).fill(1)},
+  res:{n:'Residencial',we:100,s:[.3,.25,.25,.25,.25,.3,.45,.5,.4,.35,.35,.4,.45,.4,.35,.35,.4,.6,.9,1,.95,.8,.6,.4]},
   cus:{n:'Personalizado',s:null}
 };
 const DEF={wp:610,n:246,invA:75,qA:1,invB:75,qB:1,invZ:50,qZ:1,nz:82,acx:100,
-  pre:'ind1',pk:60,wd:22,wePct:25,prio:'zg',margin:3,
+  lmode:'det',cm:1500,pre:'ind1',pk:60,wd:22,wePct:25,prio:'zg',margin:3,
   lat:-26.48,lon:-49.07,tz:-3,tilt:10,az:0,fB:0,tiltB:10,azB:0,dtype:'ghi',
   lossDC:6,eta:97.5,lossAC:1,gam:-0.34,noct:44,alb:0.2,mI:50,nu:'4',
   va:0.85,vi:0.68,limit:false,cost:30000,
@@ -204,11 +205,16 @@ document.getElementById('secs').innerHTML=`
 <p class="hint" style="margin-top:14px;color:var(--ink);font-weight:600">Cenário B · on-grid + zero grid</p>
 <div class="g2">${F('invB','Inversor on-grid','kW')}${F('qB','Quantidade','un')}${F('invZ','Inversor zero grid','kW')}${F('qZ','Quantidade','un')}${F('nz','Módulos no zero grid','un')}${F('acx','Potência CA máxima','% nom.')}</div>
 <div class="derived" id="der"></div></details>
-<details class="sec" open><summary>Carga da unidade</summary>
-<div class="g2"><label class="f full" for="pre">Perfil<select id="pre">${Object.entries(PRE).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></label>${F('pk','Demanda de pico','kW')}${F('wd','Dias úteis por mês','dias')}${F('wePct','Fim de semana e feriado','% útil','full')}</div>
+<details class="sec" open id="carga"><summary>Carga da unidade</summary>
+<label class="f full" for="lmode">Como informar a carga<select id="lmode"><option value="med">Média · só o consumo mensal (grupo B)</option><option value="det">Detalhada · demanda e perfil hora a hora</option></select></label>
+<div class="g2" style="margin-top:10px"><label class="f full" for="pre">Perfil de uso<select id="pre">${Object.entries(PRE).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></label>${F('cm','Consumo médio mensal','kWh/mês','full only-med')}${F('pk','Demanda de pico','kW','only-det')}${F('wd','Dias úteis por mês','dias')}${F('wePct','Fim de semana e feriado','% útil','full')}</div>
+<div class="derived only-med" id="lder"></div>
+<p class="hint only-med">A curva hora a hora vem do perfil de uso escolhido, ajustada para somar o consumo informado. Sem sazonalidade: todos os meses com o mesmo consumo.</p>
+<div class="only-det">
 <p class="hint">Carga média por hora em dia útil (kW). Editar um valor muda o perfil para personalizado.</p>
 <div class="grid12" id="hours" style="grid-template-columns:repeat(6,minmax(0,1fr));margin-top:6px">${Array.from({length:24},(_,h)=>`<label>${h}h<input id="h${h}" inputmode="decimal" data-h="${h}" autocomplete="off"></label>`).join('')}</div>
 <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Sazonalidade da carga (multiplicador por mês)</summary>${G12('sz')}</details>
+</div>
 </details>
 <details class="sec" open><summary>Zero grid</summary>
 <label class="radio"><input type="radio" name="prio" value="zg" id="prZ">Zero grid atende a carga primeiro (TC no circuito da carga); o on-grid injeta o resto</label>
@@ -237,7 +243,7 @@ const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));r
 const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
 const sgn=(x,d=0)=>(x>0?'+':x<0?'−':'')+fmt(Math.abs(x),d);
 const fE=x=>Math.abs(x)>=10000?fmt(x/1000,1)+' MWh':fmt(x)+' kWh';
-const SIMPLE=['wp','n','invA','qA','invB','qB','invZ','qZ','nz','acx','pk','wd','wePct','margin','lat','lon','tz','tilt','az','fB','tiltB','azB','lossDC','eta','lossAC','gam','noct','alb','mI','va','vi','cost'];
+const SIMPLE=['cm','wp','n','invA','qA','invB','qB','invZ','qZ','nz','acx','pk','wd','wePct','margin','lat','lon','tz','tilt','az','fB','tiltB','azB','lossDC','eta','lossAC','gam','noct','alb','mI','va','vi','cost'];
 let S;
 try{if(location.hash==='#reset'){localStorage.removeItem('ovzg1');history.replaceState(null,'',location.pathname)}}catch(e){}
 try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem('ovzg1')||'{}'))}catch(e){S=structuredClone(DEF)}
@@ -245,24 +251,33 @@ let dayMode='clear', met='kwh', dMonth=0, last=null;
 
 function fill(){
   SIMPLE.forEach(k=>$(k).value=String(S[k]).replace('.',','));
-  $('pre').value=S.pre; $('dtype').value=S.dtype; $('nu').value=S.nu; $('limit').checked=!!S.limit;
+  $('lmode').value=S.lmode; $('pre').value=S.pre; $('dtype').value=S.dtype; modo(); $('nu').value=S.nu; $('limit').checked=!!S.limit;
   $(S.prio==='on'?'prO':'prZ').checked=true;
   ['hsp','temp','sz'].forEach(g=>S[g].forEach((v,i)=>$(g+i).value=String(v).replace('.',',')));
   S.load.forEach((v,h)=>$('h'+h).value=String(v).replace('.',','));
 }
 function read(){
   SIMPLE.forEach(k=>{const v=num($(k).value); if(isFinite(v))S[k]=v;});
-  S.pre=$('pre').value; S.dtype=$('dtype').value; S.nu=$('nu').value; S.limit=$('limit').checked;
+  S.lmode=$('lmode').value; S.pre=$('pre').value; S.dtype=$('dtype').value; S.nu=$('nu').value; S.limit=$('limit').checked;
   S.prio=$('prO').checked?'on':'zg';
   ['hsp','temp','sz'].forEach(g=>{for(let i=0;i<12;i++){const v=num($(g+i).value); if(isFinite(v))S[g][i]=v;}});
   for(let h=0;h<24;h++){const v=num($('h'+h).value); if(isFinite(v))S.load[h]=Math.max(0,v);}
-  ['wp','n','invA','qA','invB','qB','invZ','qZ','nz','acx','pk','wd','wePct','margin','lossDC','lossAC','cost','va','vi'].forEach(k=>{S[k]=Math.max(0,S[k])});
+  ['cm','wp','n','invA','qA','invB','qB','invZ','qZ','nz','acx','pk','wd','wePct','margin','lossDC','lossAC','cost','va','vi'].forEach(k=>{S[k]=Math.max(0,S[k])});
 }
 const save=()=>{try{localStorage.setItem('ovzg1',JSON.stringify(S))}catch(e){}};
+const modo=()=>{const c=$('carga');c.classList.toggle('m-med',$('lmode').value==='med');c.classList.toggle('m-det',$('lmode').value!=='med')};
+function carga(){
+  if(S.lmode!=='med')return {load:S.load,sz:S.sz};
+  const shape=(PRE[S.pre]&&PRE[S.pre].s)||S.load, sh=shape.reduce((a,b)=>a+b,0);
+  let ann=0; for(let m=0;m<12;m++){const wd=Math.min(Math.max(0,S.wd),MD[m]); ann+=(wd+(MD[m]-wd)*Math.max(0,S.wePct/100))*sh;}
+  const k=ann>0?S.cm*12/ann:0;
+  return {load:shape.map(x=>x*k),sz:Array(12).fill(1)};
+}
 function params(){
+  const C=carga();
   return {lat:S.lat,lon:S.lon,tz:S.tz,tilt:S.tilt,az:S.az,fB:Math.min(1,Math.max(0,S.fB/100)),tiltB:S.tiltB,azB:S.azB,alb:S.alb,dtype:S.dtype,
     hsp:S.hsp.map(v=>Math.max(0.05,v)),temp:S.temp,nu:+S.nu,mI:Math.min(.95,Math.max(0,S.mI/100)),gam:S.gam/100,noct:S.noct,lossDC:S.lossDC/100,
-    eta:S.eta/100,lossAC:S.lossAC/100,load:S.load,sz:S.sz,wd:Math.max(0,S.wd),we:Math.max(0,S.wePct/100),prio:S.prio,margin:Math.max(0,S.margin/100),
+    eta:S.eta/100,lossAC:S.lossAC/100,load:C.load,sz:C.sz,wd:Math.max(0,S.wd),we:Math.max(0,S.wePct/100),prio:S.prio,margin:Math.max(0,S.margin/100),
     va:S.va,vi:S.vi,limit:S.limit};
 }
 const cfgA=()=>({kwpOn:S.n*S.wp/1000,acOn:S.invA*S.qA*S.acx/100,kwpZ:0,acZ:0});
@@ -282,6 +297,7 @@ function render(){
   const {P,A,B,sw,cB}=last, a=A.T, b=B.T, cA=cfgA();
   const oA=ov(cA.kwpOn,cA.acOn), oB=ov(cB.kwpOn,cB.acOn), oZ=ov(cB.kwpZ,cB.acZ), nz=Math.min(S.n,Math.max(0,Math.round(S.nz)));
   $('der').innerHTML=`Total: <b>${fmt(S.n*S.wp/1000,1)} kWp</b><br>A: ${fmt(cA.kwpOn,1)} kWp em ${fmt(cA.acOn,1)} kW · <b>overload ${fmt(oA)}%</b><br>B on-grid: ${fmt(cB.kwpOn,1)} kWp em ${fmt(cB.acOn,1)} kW · <b>overload ${fmt(oB)}%</b><br>B zero grid: ${fmt(cB.kwpZ,1)} kWp em ${fmt(cB.acZ,1)} kW · <b>overload ${fmt(oZ)}%</b>`;
+  if(S.lmode==='med'){const L=last.p.load;$('lder').innerHTML=`Pico estimado: <b>${fmt(Math.max(...L),1)} kW</b> · consumo anual <b>${fmt(a.cons)} kWh</b>`;}
   const dE=b.gen-a.gen, dV=b.val-a.val, pb=S.cost/dV;
   const best=sw.reduce((m,x)=>x[met]>m[met]?x:m,sw[0]);
   $('kA').textContent=fE(a.gen); $('kA2').textContent=`clipping ${fmt(a.clip/a.dc*100,1)}% da geração CC · ${fmt(a.gen/(S.n*S.wp/1000))} kWh/kWp`;
@@ -379,6 +395,8 @@ function drawTab(){
 let tmr=null; const later=()=>{clearTimeout(tmr);tmr=setTimeout(run,180)};
 $('inputs').addEventListener('input',e=>{
   const t=e.target;
+  if(t.id==='lmode')modo();
+  if(t.id==='pre'&&PRE[t.value].we!==undefined)$('wePct').value=PRE[t.value].we;
   if(t.dataset.h!==undefined){$('pre').value='cus';}
   if(t.id==='pre'||t.id==='pk'){const pr=PRE[$('pre').value];if(pr.s){const pk=num($('pk').value)||0;pr.s.forEach((x,h)=>$('h'+h).value=String(+(x*pk).toFixed(1)).replace('.',','));}}
   later();
@@ -401,6 +419,7 @@ $('bCopy').onclick=async()=>{
   const {A,B}=last,a=A.T,b=B.T,cA=cfgA(),cB=last.cB;
   const txt=[`Estudo de geração: overload × zero grid`,
   `Módulos: ${S.n} × ${S.wp} Wp = ${fmt(S.n*S.wp/1000,1)} kWp`,
+  S.lmode==='med'?`Carga: consumo médio ${fmt(S.cm)} kWh/mês, perfil ${PRE[S.pre].n}`:`Carga: perfil ${PRE[S.pre].n}, pico ${fmt(Math.max(...S.load),1)} kW`,
   `A: ${fmt(cA.acOn,1)} kW on-grid, overload ${fmt(ov(cA.kwpOn,cA.acOn))}% → ${fmt(a.gen)} kWh/ano (clipping ${fmt(a.clip)} kWh, ${fmt(a.clip/a.dc*100,1)}%)`,
   `B: ${fmt(cB.acOn,1)} kW on-grid (${fmt(ov(cB.kwpOn,cB.acOn))}%) + ${fmt(cB.acZ,1)} kW zero grid com ${Math.round(S.nz)} módulos → ${fmt(b.gen)} kWh/ano (clipping ${fmt(b.clip)} kWh, limitação zero grid ${fmt(b.curt)} kWh)`,
   `Diferença B − A: ${sgn(b.gen-a.gen)} kWh/ano (${sgn((b.gen-a.gen)/a.gen*100,1)}%) · ${sgn(b.val-a.val)} R$/ano`,
