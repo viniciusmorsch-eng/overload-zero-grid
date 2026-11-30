@@ -34,6 +34,9 @@ h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:
 .kpi span{font-size:14px;display:block}
 .kpi b{display:block;font:800 clamp(26px,2.8vw,34px)/1.15 Archivo,sans-serif;white-space:nowrap}
 .kpi small{display:block;font-size:13px;opacity:.85}
+.kline{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0 0 18px;font-size:14px;color:var(--mut)}
+.kline span{white-space:nowrap}
+.kline b{color:var(--ink);font-size:16px;margin-left:4px}
 .wrap{display:grid;grid-template-columns:minmax(310px,390px) minmax(0,1fr);gap:36px;padding:28px max(4vw,16px) 56px;max-width:1500px;margin:0 auto;align-items:start}
 #inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding:0 8px 0 2px;scrollbar-width:thin}
 .ihead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding-bottom:12px}
@@ -144,17 +147,6 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink)}
 <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--clip)" fill-opacity=".14"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--clip)" stroke-width="2.2"/></pattern>
 </defs></svg>
 
-<header class="top">
-  <h1>Overload × zero grid</h1>
-  <p id="finding">Calculando…</p>
-  <div class="kpis">
-    <div class="kpi"><span>Ganho com zero grid</span><b id="kD">–</b><small id="kD2"></small></div>
-    <div class="kpi"><span>Valor a mais por ano</span><b id="kV">–</b><small id="kV2"></small></div>
-    <div class="kpi"><span>Payback do custo adicional</span><b id="kP">–</b><small id="kP2"></small></div>
-    <div class="kpi"><span>Melhor divisão</span><b id="kM">–</b><small id="kM2"></small></div>
-  </div>
-</header>
-
 <div class="wrap">
   <aside id="inputs" aria-label="Dados de entrada">
     <div class="ihead"><h2>Dados do estudo</h2><div><button class="pri" id="bCopy" type="button">Copiar resumo</button><button id="bReset" type="button">Restaurar exemplo</button></div></div>
@@ -166,6 +158,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink)}
     <section class="card" id="cFlow">
       <h2 id="flT">Para onde vai a energia dos módulos</h2>
       <p class="sub" id="flS"></p>
+      <div class="kline" id="kLine"></div>
       <div class="flow" id="flow"></div>
     </section>
 
@@ -491,13 +484,7 @@ function render(){
   $('ss-eco').textContent=`R$ ${fmt(S.va,2)} / ${fmt(S.vi,2)} por kWh · custo B R$ ${fmt(S.cost)}`;
   // números do topo
   const dE=b.gen-a.gen, dV=b.val-a.val, pb=S.cost/dV, bestE=sw.reduce((m,x)=>x.kwh>m.kwh?x:m,sw[0]);
-  $('kD').textContent=sgn(dE)+' kWh'; $('kD2').textContent=`${sgn(dE/a.gen*100,1)}% por ano em relação ao A`;
-  $('kV').textContent=(dV<0?'−':'+')+'R$ '+fmt(Math.abs(dV)); $('kV2').textContent='autoconsumo + créditos';
-  $('kP').textContent=dV>0?`${fmt(pb,1)} anos`:'não se paga'; $('kP2').textContent=`sobre R$ ${fmt(S.cost)} a mais no B`;
-  $('kM').textContent=bestE.nz===0?'sem zero grid':`${bestE.nz} módulos`; $('kM2').textContent=bestE.nz===0?'mover módulos não compensa':`${fmt(bestE.nz*S.wp/1000,1)} kWp no zero grid · ${sgn(bestE.kwh-a.gen)} kWh`;
-  $('finding').textContent=dE>=0
-    ? `Com ${nz} módulos (${fmt(cB.kwpZ,1)} kWp) em zero grid, o sistema aproveita ${fmt(dE)} kWh a mais por ano do que com overload de ${fmt(oA)}% em um só inversor.`
-    : `O overload de ${fmt(oA)}% aproveita ${fmt(-dE)} kWh/ano a mais: a carga não absorve o que o zero grid geraria.`;
+  $('kLine').innerHTML=[['Ganho',`${sgn(dE)} kWh/ano (${sgn(dE/a.gen*100,1)}%)`],['Valor',`${dV<0?'−':'+'}R$ ${fmt(Math.abs(dV))}/ano`],['Payback',dV>0?`${fmt(pb,1)} anos`:'não se paga'],['Melhor divisão',bestE.nz===0?'sem zero grid':`${bestE.nz} módulos no zero grid`]].map(([k,v])=>`<span>${k}<b>${v}</b></span>`).join('');
   // balanço de energia
   const rows=[['A','Tudo no on-grid',`${fmt(cA.acOn,1)} kW · overload ${fmt(oA)}%`,a],['B','On-grid + zero grid',`${fmt(cB.acOn,1)} kW (${fmt(oB)}%) + ${fmt(cB.acZ,1)} kW zero grid`,b]];
   $('flow').innerHTML=rows.map(([k,t,d,r])=>{
