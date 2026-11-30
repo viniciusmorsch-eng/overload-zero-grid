@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overload × Zero Grid</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: ferramenta de engenharia para estudo de geração FV
+   IDEA folha de cálculo de projeto solar: faixa amarela de sol, curvas de potência como num datasheet
+   PICTURE curvas de potência do dia (A × B) com o clipping hachurado e a carga por cima
+   COLOUR branco, tinta grafite, amarelo-sol na faixa, azul on-grid, verde-água zero grid, vermelho perdas
+   TYPE Archivo 800 + Inter
+   LAYOUT faixa com resultado no topo; entradas à esquerda, gráficos à direita; no celular: resultado, gráfico, entradas */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111316);--ink:light-dark(#15191e,#eef0f2);--mut:light-dark(#59616b,#a3aab2);
+--line:light-dark(#e2e5e9,#2a2f36);--panel:light-dark(#f5f6f7,#191c21);--field:light-dark(#ffffff,#0d0f12);
+--sun:light-dark(#ffd23f,#2e2608);--sunk:light-dark(#15191e,#ffe9a6);--sunl:light-dark(#e6b81d,#4a3d10);
+--on:light-dark(#257de0,#338ced);--zg:light-dark(#00b894,#00a888);--clip:light-dark(#ec4647,#eb6263);--neg:light-dark(#f47230,#e76624)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+.top{background:var(--sun);color:var(--sunk);padding:28px max(4vw,16px) 24px}
+.top h1{font-size:clamp(32px,4.4vw,48px);font-weight:800}
+#finding{font-size:clamp(17px,1.8vw,21px);max-width:62ch;margin:10px 0 20px;text-wrap:balance}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11.5em,1fr));gap:0;border-top:2px solid var(--sunk)}
+.kpi{padding:12px 16px 4px 0}
+.kpi+.kpi{border-left:1px solid var(--sunl);padding-left:16px}
+.kpi b{display:block;font:800 clamp(24px,2.6vw,32px)/1.1 Archivo,sans-serif;white-space:nowrap}
+.kpi span{font-size:14px}
+.kpi small{display:block;font-size:13px;opacity:.85}
+.wrap{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:28px;padding:24px max(4vw,16px) 48px;max-width:1500px;margin:0 auto;align-items:start}
+#inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:6px}
+.res{display:grid;gap:28px}
+details.sec{border-top:1px solid var(--line);padding:4px 0 10px}
+details.sec>summary{font:700 17px/1.3 Archivo,sans-serif;padding:12px 0;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+details.sec>summary::after{content:"+";font-weight:400;color:var(--mut)}
+details.sec[open]>summary::after{content:"–"}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.f{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.f.full{grid-column:1/-1}
+input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+.u{position:relative}.u input{padding-right:3.4em}.u i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--mut);pointer-events:none}
+.derived{font-size:14px;background:var(--panel);border-radius:6px;padding:10px 12px;margin-top:10px;line-height:1.6}
+.derived b{color:var(--ink)}
+.grid12{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.grid12 label{font-size:13px;color:var(--mut);display:grid;gap:2px}
+.grid12 input{padding:6px 4px;min-height:40px;text-align:right;font-size:15px}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.radio{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:6px 0;cursor:pointer}
+.radio input{width:20px;min-height:20px;margin-top:2px;flex:none}
+.btns{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mut)}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card h2{font-size:22px;margin-bottom:4px}
+.card .sub{color:var(--mut);font-size:15px;margin:0 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut)}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pair h3{font-size:16px;margin:0 0 4px}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+svg text{font:13px Inter,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.readout{font-size:14px;color:var(--mut);min-height:2.6em;margin-top:6px}
+.readout b{color:var(--ink);font-weight:600}
+.mrow{display:grid;grid-template-columns:3em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px;padding:3px 0}
+.mtrack{position:relative;height:18px}
+.mtrack::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--mut)}
+.mbar{position:absolute;top:2px;height:14px;border-radius:2px}
+.mrow .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mut);vertical-align:bottom;white-space:normal;min-width:5.5em}
+tfoot td{font-weight:600;border-top:2px solid var(--ink)}
+.warn{background:light-dark(#fff3d1,#33290a);border-radius:6px;padding:10px 12px;font-size:14px;margin:0}
+.notes{font-size:15px;color:var(--mut);max-width:80ch}
+.notes summary{font:700 17px Archivo,sans-serif;color:var(--ink);cursor:pointer;padding:8px 0}
+.notes li{margin:6px 0}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}#inputs{position:static;max-height:none;overflow:visible;order:2}.res{display:contents}#cDay{order:1}#cMon{order:3}#cSw{order:4}#cTab{order:5}#cNotes{order:6}}
+@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}.grid12{grid-template-columns:repeat(4,minmax(0,1fr))}.kpi+.kpi{border-left:0;padding-left:0}.kpi{border-bottom:1px solid var(--sunl)}table{font-size:13px}th,td{padding:6px 5px}.mrow{grid-template-columns:2.6em minmax(0,1fr) 6.8em}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--clip)" fill-opacity=".14"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--clip)" stroke-width="2.2"/></pattern>
+</defs></svg>
+
+<header class="top">
+  <h1>Overload × zero grid</h1>
+  <p id="finding">Calculando…</p>
+  <div class="kpis">
+    <div class="kpi"><span>A · só on-grid com overload</span><b id="kA">–</b><small id="kA2"></small></div>
+    <div class="kpi"><span>B · on-grid + zero grid</span><b id="kB">–</b><small id="kB2"></small></div>
+    <div class="kpi"><span>Diferença B − A</span><b id="kD">–</b><small id="kD2"></small></div>
+    <div class="kpi"><span>Valor anual B − A</span><b id="kV">–</b><small id="kV2"></small></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <aside id="inputs" aria-label="Dados de entrada">
+    <div id="secs"></div>
+    <div class="btns"><button class="pri" id="bCopy" type="button">Copiar resumo</button><button id="bReset" type="button">Restaurar exemplo</button></div>
+    <p class="hint">Exemplo carregado: irradiação e temperatura aproximadas de Jaraguá do Sul (SC), tarifas e custo ilustrativos. Substitua pelos dados do projeto (SunData/CRESESB ou Atlas Solar). Os campos de 12 meses aceitam colar uma linha de valores de uma planilha.</p>
+  </aside>
+
+  <main class="res">
+    <section class="card" id="cDay">
+      <h2>Potência ao longo do dia</h2>
+      <p class="sub" id="daySub"></p>
+      <div class="bar">
+        <select id="dMonth" aria-label="Mês do gráfico" style="width:auto"></select>
+        <div class="seg" role="group" aria-label="Tipo de dia"><button type="button" data-mode="clear" aria-pressed="true">Dia de céu limpo</button><button type="button" data-mode="avg" aria-pressed="false">Média do mês</button></div>
+      </div>
+      <div class="legend"><span><i style="background:var(--on)"></i>On-grid entregue</span><span><i style="background:var(--zg)"></i>Zero grid aproveitado</span><span><i style="background:repeating-linear-gradient(45deg,var(--clip) 0 2px,transparent 2px 6px)"></i>Perdida (clipping + limitação do zero grid)</span><span><i style="height:2px;background:var(--ink)"></i>Carga (dia útil)</span></div>
+      <div class="pair" style="margin-top:10px">
+        <div><h3 id="tA">A</h3><div class="fig"><svg id="sA" role="img" aria-label="Curva de potência do cenário A"></svg></div></div>
+        <div><h3 id="tB">B</h3><div class="fig"><svg id="sB" role="img" aria-label="Curva de potência do cenário B"></svg></div></div>
+      </div>
+      <div class="readout" id="dRead"></div>
+    </section>
+
+    <section class="card" id="cMon">
+      <h2 id="monT">Ganho mensal do zero grid</h2>
+      <p class="sub">Energia aproveitada no cenário B menos a do cenário A, por mês (kWh).</p>
+      <div id="mRows"></div>
+    </section>
+
+    <section class="card" id="cSw">
+      <h2 id="swT">Quantos módulos mover para o zero grid</h2>
+      <p class="sub">Mesmo total de módulos e mesmos inversores do cenário B; varia só a divisão entre on-grid e zero grid. A linha tracejada é o cenário A.</p>
+      <div class="bar"><div class="seg" role="group" aria-label="Métrica"><button type="button" data-met="kwh" aria-pressed="true">Energia (kWh/ano)</button><button type="button" data-met="brl" aria-pressed="false">Valor (R$/ano)</button></div></div>
+      <div class="fig" style="min-height:280px"><svg id="sSw" role="img" aria-label="Energia aproveitada em função dos módulos no zero grid"></svg></div>
+      <div class="readout" id="swRead"></div>
+    </section>
+
+    <section class="card" id="cTab">
+      <h2>Balanço mensal</h2>
+      <p class="sub">Energia em kWh. “Perdida” soma clipping dos inversores e a geração que o zero grid deixou de produzir por falta de carga.</p>
+      <p class="warn" id="warn" hidden></p>
+      <div class="scroll"><table id="tbl"></table></div>
+    </section>
+
+    <section class="card" id="cNotes">
+      <details class="notes">
+        <summary>Como o cálculo é feito</summary>
+        <ul>
+          <li>Cada mês é simulado em passos de 10 minutos sobre 16 tipos de dia, do mais encoberto ao céu limpo, com proporções calibradas para que a média bata com a irradiação mensal informada.</li>
+          <li>Dentro de cada dia, parte do tempo o céu fica aberto (irradiância de céu limpo) e parte encoberto. O campo “Intermitência de nuvens” controla essa mistura: quanto maior, mais picos de sol entre nuvens e mais clipping.</li>
+          <li>Céu limpo pelo modelo de Meinel; transposição para o plano com componente direta, difusa isotrópica e albedo; temperatura de célula pelo NOCT.</li>
+          <li>Clipping: a potência CC após a eficiência do inversor é limitada à potência CA máxima. A energia acima do limite é perdida.</li>
+          <li>Zero grid: só gera o que a carga consome naquele instante, menos a margem de segurança anti-injeção. Com “on-grid atende primeiro”, o zero grid enxerga a injeção do on-grid no ponto de conexão e só cobre o que faltar.</li>
+          <li>Valor: energia consumida na hora vale a tarifa de autoconsumo; energia injetada vale o crédito informado (tarifa menos a parcela não compensada do Fio B). Payback simples sobre o custo adicional do cenário B.</li>
+          <li>É um estudo comparativo. Para o número final de geração, confirme com PVsyst/PV*SOL usando dados horários do local.</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+// ===== Modelo de simulação (passo de 10 min, dias-tipo por mês) =====
+const MD=[31,28,31,30,31,30,31,31,30,31,30,31];
+const ND=[17,47,75,105,135,162,198,228,258,288,318,344];
+const ST=144, DT=24/ST, NC=16, RAD=Math.PI/180;
+
+function betaQ(mu,nu,n){
+  if(mu>=0.985) return Array(n).fill(Math.min(mu,1));
+  const a=Math.max(mu*nu,0.05), b=Math.max((1-mu)*nu,0.05), N=800, cdf=new Float64Array(N);
+  let s=0;
+  for(let i=0;i<N;i++){const x=(i+.5)/N; s+=Math.exp((a-1)*Math.log(x)+(b-1)*Math.log(1-x)); cdf[i]=s;}
+  const out=[]; let i=0;
+  for(let j=0;j<n;j++){const q=(j+.5)/n*s; while(i<N-1&&cdf[i]<q)i++; out.push((i+.5)/N);}
+  let lo=0.3,hi=4;
+  for(let it=0;it<40;it++){const c=(lo+hi)/2; let m=0; for(const v of out)m+=Math.min(1,v*c); m/=n; if(m<mu)lo=c; else hi=c;}
+  const c=(lo+hi)/2; return out.map(v=>Math.min(1,v*c));
+}
+function nrm(tilt,az){const b=tilt*RAD,g=az*RAD;return [Math.sin(b)*Math.sin(g),Math.sin(b)*Math.cos(g),Math.cos(b)];}
+
+// geometria + céu claro (Meinel) para o dia médio do mês
+function sunMonth(p,m){
+  const n=ND[m], d=23.45*Math.sin(RAD*360*(284+n)/365)*RAD, phi=p.lat*RAD;
+  const E0=1367*(1+0.033*Math.cos(RAD*360*n/365));
+  const B=RAD*360*(n-81)/364, eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
+  const nA=nrm(p.tilt,p.az), nB=nrm(p.tiltB,p.azB), g=[];
+  for(let i=0;i<ST;i++){
+    const t=(i+.5)*DT, ts=t+(p.lon-15*p.tz)/15+eot/60, w=(ts-12)*15*RAD;
+    const cz=Math.sin(phi)*Math.sin(d)+Math.cos(phi)*Math.cos(d)*Math.cos(w);
+    if(cz<=0.02){g.push(null);continue;}
+    const E=-Math.cos(d)*Math.sin(w), N=Math.cos(phi)*Math.sin(d)-Math.sin(phi)*Math.cos(d)*Math.cos(w);
+    const zd=Math.acos(cz)/RAD, am=1/(cz+0.50572*Math.pow(96.07995-zd,-1.6364));
+    const dni=E0*Math.pow(0.7,Math.pow(am,0.678)), dhi=0.1*dni, ghi=dni*cz+dhi;
+    g.push({cz,ghi,dhi,ctA:E*nA[0]+N*nA[1]+cz*nA[2],ctB:E*nB[0]+N*nB[1]+cz*nB[2]});
+  }
+  return g;
+}
+// irradiância no plano para céu com índice relativo k (1 = céu claro)
+function poa(k,s,ct,tilt,alb){
+  const kd0=s.dhi/s.ghi, kd=kd0+(1-kd0)*Math.min(1,Math.max(0,(1-k)/0.75));
+  const G=k*s.ghi, D=kd*G, dn=(G-D)/s.cz, cb=Math.cos(tilt*RAD);
+  return dn*Math.max(ct,0)+D*(1+cb)/2+G*alb*(1-cb)/2;
+}
+// dias-tipo: NC classes de índice diário; cada uma em 2 estados (aberto k=1 / encoberto)
+function classes(Kb,p){
+  const ks=betaQ(Kb,p.nu,NC), out=[];
+  for(const k of ks){const kl=k*(1-p.mI), f=kl<1?(k-kl)/(1-kl):1; out.push([[1,f/NC],[kl,(1-f)/NC]]);}
+  return out;
+}
+function prep(p){
+  const pdc=new Float32Array(12*NC*2*ST), w=new Float64Array(12*NC*2), info=[];
+  for(let m=0;m<12;m++){
+    const g=sunMonth(p,m), Ta=p.temp[m], H=p.hsp[m];
+    const meanDay=Kb=>{let t=0; for(const cl of classes(Kb,p))for(const [k,wt] of cl)for(const s of g){if(!s)continue; t+=wt*(p.dtype==='poa'?poa(k,s,s.ctA,p.tilt,p.alb):k*s.ghi)*DT/1000;} return t;};
+    let lo=0.02,hi=1, capped=false;
+    if(meanDay(1)<H){capped=true; lo=hi=1;}
+    else for(let it=0;it<26;it++){const c=(lo+hi)/2; if(meanDay(c)<H)lo=c; else hi=c;}
+    const Kb=(lo+hi)/2, cls=classes(Kb,p);
+    let gh=0,pa=0,hcs=0; for(const s of g)if(s)hcs+=s.ghi*DT/1000;
+    cls.forEach((cl,j)=>cl.forEach(([k,wt],st)=>{
+      const idx=(m*NC+j)*2+st; w[idx]=wt;
+      for(let i=0;i<ST;i++){
+        const s=g[i]; if(!s)continue;
+        const ga=poa(k,s,s.ctA,p.tilt,p.alb), gb=p.fB>0?poa(k,s,s.ctB,p.tiltB,p.alb):0;
+        const fa=ga/1000*(1+p.gam*(Ta+(p.noct-20)/800*ga-25)), fb=gb/1000*(1+p.gam*(Ta+(p.noct-20)/800*gb-25));
+        pdc[idx*ST+i]=(1-p.lossDC)*((1-p.fB)*fa+p.fB*fb);
+        gh+=wt*k*s.ghi*DT/1000; pa+=wt*ga*DT/1000;
+      }
+    }));
+    info.push({Kb,capped,ghi:gh,poa:pa,hcs});
+  }
+  return {pdc,w,info};
+}
+function loadsFor(p,m){
+  const Lw=new Float64Array(ST), Le=new Float64Array(ST);
+  for(let i=0;i<ST;i++){const L=p.load[Math.floor(i*DT)]*p.sz[m]; Lw[i]=L; Le[i]=L*p.we;}
+  return [Lw,Le];
+}
+// c = {kwpOn, acOn, kwpZ, acZ}
+function simulate(p,P,c){
+  const eta=p.eta, la=1-p.lossAC, mg=1-p.margin, zgFirst=p.prio==='zg', months=[];
+  const T={dc:0,clip:0,curt:0,gen:0,self:0,inj:0,zg:0,cons:0,imp:0,cred:0,sur:0,val:0};
+  for(let m=0;m<12;m++){
+    const days=MD[m], wd=Math.min(p.wd,days), we=days-wd, [Lw,Le]=loadsFor(p,m);
+    let cons=0; for(let i=0;i<ST;i++)cons+=(wd*Lw[i]+we*Le[i])*DT;
+    const a={dc:0,clip:0,curt:0,gen:0,self:0,inj:0,zg:0,cons};
+    for(let idx=m*NC*2;idx<(m+1)*NC*2;idx++){
+      const wt=P.w[idx], base=idx*ST; if(wt<=0)continue;
+      for(let i=0;i<ST;i++){
+        const p1=P.pdc[base+i]; if(p1<=0)continue;
+        const kd=wt*days*DT, dcOn=p1*c.kwpOn*eta, acOn=Math.min(dcOn,c.acOn), on=acOn*la;
+        a.dc+=p1*(c.kwpOn+c.kwpZ)*kd; a.clip+=(dcOn-acOn)*kd;
+        let zav=0;
+        if(c.kwpZ>0){const dz=p1*c.kwpZ*eta, az=Math.min(dz,c.acZ); a.clip+=(dz-az)*kd; zav=az*la;}
+        for(let t=0;t<2;t++){
+          const nd=t?we:wd; if(!nd)continue;
+          const L=t?Le[i]:Lw[i]; let zu,sOn;
+          if(zgFirst){zu=Math.min(zav,L*mg); sOn=Math.min(on,L-zu);}
+          else{sOn=Math.min(on,L); zu=Math.min(zav,(L-sOn)*mg);}
+          const k=wt*nd*DT;
+          a.self+=(sOn+zu)*k; a.inj+=(on-sOn)*k; a.zg+=zu*k; a.curt+=(zav-zu)*k; a.gen+=(on+zu)*k;
+        }
+      }
+    }
+    a.imp=a.cons-a.self; a.cred=p.limit?Math.min(a.inj,a.imp):a.inj; a.sur=a.inj-a.cred;
+    a.val=a.self*p.va+a.cred*p.vi;
+    months.push(a); for(const k in T)T[k]+=a[k];
+  }
+  return {months,T};
+}
+// curva de potência de um dia (média do mês ou dia de céu claro), dia útil
+function daySeries(p,P,c,m,mode){
+  const eta=p.eta, la=1-p.lossAC, mg=1-p.margin, [Lw]=loadsFor(p,m);
+  const R={on:new Float64Array(ST),zu:new Float64Array(ST),loss:new Float64Array(ST),load:Lw};
+  const list=mode==='clear'?[[(m*NC+NC-1)*2,1]]:Array.from({length:NC*2},(_,q)=>[m*NC*2+q,P.w[m*NC*2+q]]);
+  for(const [idx,wt] of list){
+    for(let i=0;i<ST;i++){
+      const p1=P.pdc[idx*ST+i]; if(p1<=0)continue;
+      const dcOn=p1*c.kwpOn*eta, acOn=Math.min(dcOn,c.acOn), on=acOn*la; let loss=(dcOn-acOn)*la, zav=0;
+      if(c.kwpZ>0){const dz=p1*c.kwpZ*eta, az=Math.min(dz,c.acZ); loss+=(dz-az)*la; zav=az*la;}
+      const L=Lw[i]; let zu;
+      if(p.prio==='zg')zu=Math.min(zav,L*mg); else zu=Math.min(zav,Math.max(0,L-Math.min(on,L))*mg);
+      R.on[i]+=on*wt; R.zu[i]+=zu*wt; R.loss[i]+=(loss+zav-zu)*wt;
+    }
+  }
+  return R;
+}
+
+
+const MES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const PRE={
+  ind1:{n:'Indústria 1 turno (7h–17h)',s:[.12,.12,.12,.12,.12,.12,.3,1,1,1,1,.75,.9,1,1,1,1,.45,.15,.12,.12,.12,.12,.12]},
+  com:{n:'Comercial (8h–18h)',s:[.15,.15,.15,.15,.15,.15,.2,.5,1,1,1,1,.9,1,1,1,1,1,.55,.25,.15,.15,.15,.15]},
+  ind2:{n:'Indústria 2 turnos (6h–22h)',s:[.15,.15,.15,.15,.15,.35,1,1,1,1,1,.85,.85,1,1,1,1,1,1,1,1,1,.4,.15]},
+  sup:{n:'Supermercado / refrigeração',s:[.55,.55,.55,.55,.55,.55,.7,.85,1,1,1,1,1,1,1,1,1,1,1,1,1,.9,.7,.6]},
+  c24:{n:'Contínua 24 h',s:Array(24).fill(1)},
+  res:{n:'Residencial',s:[.3,.25,.25,.25,.25,.3,.45,.5,.4,.35,.35,.4,.45,.4,.35,.35,.4,.6,.9,1,.95,.8,.6,.4]},
+  cus:{n:'Personalizado',s:null}
+};
+const DEF={wp:610,n:246,invA:75,qA:1,invB:75,qB:1,invZ:50,qZ:1,nz:82,acx:100,
+  pre:'ind1',pk:60,wd:22,wePct:25,prio:'zg',margin:3,
+  lat:-26.48,lon:-49.07,tz:-3,tilt:10,az:0,fB:0,tiltB:10,azB:0,dtype:'ghi',
+  lossDC:6,eta:97.5,lossAC:1,gam:-0.34,noct:44,alb:0.2,mI:50,nu:'4',
+  va:0.85,vi:0.68,limit:false,cost:30000,
+  hsp:[5.22,5.05,4.48,3.82,3.17,2.80,2.88,3.56,3.55,4.10,5.05,5.40],
+  temp:[28,28,27,24,21,19,18,20,21,23,25,27],sz:Array(12).fill(1),load:null};
+DEF.load=PRE.ind1.s.map(x=>+(x*DEF.pk).toFixed(1));
+
+const F=(id,l,u,cls)=>`<label class="f${cls?' '+cls:''}" for="${id}">${l}<span class="u"><input id="${id}" inputmode="decimal" autocomplete="off"><i>${u||''}</i></span></label>`;
+const G12=(k,step)=>`<div class="grid12" data-g="${k}">${MES.map((m,i)=>`<label>${m}<input id="${k}${i}" inputmode="decimal" data-g="${k}" data-i="${i}" autocomplete="off"></label>`).join('')}</div>`;
+document.getElementById('secs').innerHTML=`
+<details class="sec" open><summary>Sistema</summary>
+<div class="g2">${F('wp','Potência do módulo','Wp')}${F('n','Total de módulos','un')}</div>
+<p class="hint" style="margin-top:14px;color:var(--ink);font-weight:600">Cenário A · tudo no on-grid</p>
+<div class="g2">${F('invA','Inversor on-grid','kW')}${F('qA','Quantidade','un')}</div>
+<p class="hint" style="margin-top:14px;color:var(--ink);font-weight:600">Cenário B · on-grid + zero grid</p>
+<div class="g2">${F('invB','Inversor on-grid','kW')}${F('qB','Quantidade','un')}${F('invZ','Inversor zero grid','kW')}${F('qZ','Quantidade','un')}${F('nz','Módulos no zero grid','un')}${F('acx','Potência CA máxima','% nom.')}</div>
+<div class="derived" id="der"></div></details>
+<details class="sec" open><summary>Carga da unidade</summary>
+<div class="g2"><label class="f full" for="pre">Perfil<select id="pre">${Object.entries(PRE).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></label>${F('pk','Demanda de pico','kW')}${F('wd','Dias úteis por mês','dias')}${F('wePct','Fim de semana e feriado','% útil','full')}</div>
+<p class="hint">Carga média por hora em dia útil (kW). Editar um valor muda o perfil para personalizado.</p>
+<div class="grid12" id="hours" style="grid-template-columns:repeat(6,minmax(0,1fr));margin-top:6px">${Array.from({length:24},(_,h)=>`<label>${h}h<input id="h${h}" inputmode="decimal" data-h="${h}" autocomplete="off"></label>`).join('')}</div>
+<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Sazonalidade da carga (multiplicador por mês)</summary>${G12('sz')}</details>
+</details>
+<details class="sec" open><summary>Zero grid</summary>
+<label class="radio"><input type="radio" name="prio" value="zg" id="prZ">Zero grid atende a carga primeiro (TC no circuito da carga); o on-grid injeta o resto</label>
+<label class="radio"><input type="radio" name="prio" value="on" id="prO">On-grid atende primeiro; o zero grid cobre só o que faltar (TC no ponto de conexão)</label>
+<div class="g2" style="margin-top:6px">${F('margin','Margem anti-injeção','% carga','full')}</div>
+</details>
+<details class="sec"><summary>Local e irradiação</summary>
+<div class="g2">${F('lat','Latitude','°')}${F('lon','Longitude','°')}${F('tz','Fuso (UTC)','h')}${F('tilt','Inclinação','°')}${F('az','Azimute (0 = Norte, 90 = Leste)','°','full')}</div>
+<p class="hint">Segunda orientação opcional (ex.: telhado leste-oeste).</p>
+<div class="g2" style="margin-top:6px">${F('fB','Módulos na orientação 2','%')}${F('tiltB','Inclinação 2','°')}${F('azB','Azimute 2','°','full')}</div>
+<label class="f full" for="dtype" style="margin-top:12px">Irradiação informada (kWh/m²·dia)<select id="dtype"><option value="ghi">Plano horizontal (GHI)</option><option value="poa">Plano dos módulos (orientação 1)</option></select></label>
+${G12('hsp')}
+<p class="hint" style="margin-top:12px">Temperatura ambiente média diurna (°C)</p>${G12('temp')}
+</details>
+<details class="sec"><summary>Perdas e modelo</summary>
+<div class="g2">${F('lossDC','Perdas CC (sujeira, cabos, mismatch)','%','full')}${F('eta','Eficiência do inversor','%')}${F('lossAC','Perdas CA','%')}${F('gam','Coef. temp. Pmax','%/°C')}${F('noct','NOCT','°C')}${F('alb','Albedo','')}${F('mI','Intermitência de nuvens','%')}
+<label class="f full" for="nu">Variabilidade entre dias<select id="nu"><option value="8">Baixa (clima estável)</option><option value="4">Média</option><option value="2.2">Alta (litoral / serra)</option></select></label></div>
+</details>
+<details class="sec"><summary>Economia</summary>
+<div class="g2">${F('va','Autoconsumo','R$/kWh')}${F('vi','Crédito injetado','R$/kWh')}${F('cost','Custo adicional do B','R$','full')}
+<label class="radio full" style="grid-column:1/-1"><input type="checkbox" id="limit">Créditos só valem até o consumo da própria unidade (sem autoconsumo remoto)</label></div>
+</details>`;
+
+const $=id=>document.getElementById(id);
+const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:NaN};
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const sgn=(x,d=0)=>(x>0?'+':x<0?'−':'')+fmt(Math.abs(x),d);
+const fE=x=>Math.abs(x)>=10000?fmt(x/1000,1)+' MWh':fmt(x)+' kWh';
+const SIMPLE=['wp','n','invA','qA','invB','qB','invZ','qZ','nz','acx','pk','wd','wePct','margin','lat','lon','tz','tilt','az','fB','tiltB','azB','lossDC','eta','lossAC','gam','noct','alb','mI','va','vi','cost'];
+let S;
+try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem('ovzg1')||'{}'))}catch(e){S=structuredClone(DEF)}
+let dayMode='clear', met='kwh', dMonth=0, last=null;
+
+function fill(){
+  SIMPLE.forEach(k=>$(k).value=String(S[k]).replace('.',','));
+  $('pre').value=S.pre; $('dtype').value=S.dtype; $('nu').value=S.nu; $('limit').checked=!!S.limit;
+  $(S.prio==='on'?'prO':'prZ').checked=true;
+  ['hsp','temp','sz'].forEach(g=>S[g].forEach((v,i)=>$(g+i).value=String(v).replace('.',',')));
+  S.load.forEach((v,h)=>$('h'+h).value=String(v).replace('.',','));
+}
+function read(){
+  SIMPLE.forEach(k=>{const v=num($(k).value); if(isFinite(v))S[k]=v;});
+  S.pre=$('pre').value; S.dtype=$('dtype').value; S.nu=$('nu').value; S.limit=$('limit').checked;
+  S.prio=$('prO').checked?'on':'zg';
+  ['hsp','temp','sz'].forEach(g=>{for(let i=0;i<12;i++){const v=num($(g+i).value); if(isFinite(v))S[g][i]=v;}});
+  for(let h=0;h<24;h++){const v=num($('h'+h).value); if(isFinite(v))S.load[h]=Math.max(0,v);}
+  try{localStorage.setItem('ovzg1',JSON.stringify(S))}catch(e){}
+}
+function params(){
+  return {lat:S.lat,lon:S.lon,tz:S.tz,tilt:S.tilt,az:S.az,fB:Math.min(1,Math.max(0,S.fB/100)),tiltB:S.tiltB,azB:S.azB,alb:S.alb,dtype:S.dtype,
+    hsp:S.hsp.map(v=>Math.max(0.05,v)),temp:S.temp,nu:+S.nu,mI:Math.min(.95,Math.max(0,S.mI/100)),gam:S.gam/100,noct:S.noct,lossDC:S.lossDC/100,
+    eta:S.eta/100,lossAC:S.lossAC/100,load:S.load,sz:S.sz,wd:Math.max(0,S.wd),we:Math.max(0,S.wePct/100),prio:S.prio,margin:Math.max(0,S.margin/100),
+    va:S.va,vi:S.vi,limit:S.limit};
+}
+const cfgA=()=>({kwpOn:S.n*S.wp/1000,acOn:S.invA*S.qA*S.acx/100,kwpZ:0,acZ:0});
+const cfgB=nz=>{nz=Math.min(S.n,Math.max(0,Math.round(nz)));return {kwpOn:(S.n-nz)*S.wp/1000,acOn:S.invB*S.qB*S.acx/100,kwpZ:nz*S.wp/1000,acZ:S.invZ*S.qZ*S.acx/100}};
+const ov=(kwp,ac)=>ac>0?(kwp/ac-1)*100:NaN;
+
+function run(){
+  read();
+  const p=params(), P=prep(p), A=simulate(p,P,cfgA()), cB=cfgB(S.nz), B=simulate(p,P,cB);
+  const npt=Math.min(S.n,40), sw=[];
+  const nzs=new Set([Math.min(S.n,Math.max(0,Math.round(S.nz)))]); for(let i=0;i<=npt;i++)nzs.add(Math.round(i*S.n/npt));
+  [...nzs].sort((x,y)=>x-y).forEach(nz=>{const r=simulate(p,P,cfgB(nz)).T; sw.push({nz,kwh:r.gen,brl:r.val});});
+  last={p,P,A,B,sw,cB};
+  render();
+}
+function render(){
+  const {P,A,B,sw,cB}=last, a=A.T, b=B.T, cA=cfgA();
+  const oA=ov(cA.kwpOn,cA.acOn), oB=ov(cB.kwpOn,cB.acOn), oZ=ov(cB.kwpZ,cB.acZ), nz=Math.min(S.n,Math.max(0,Math.round(S.nz)));
+  $('der').innerHTML=`Total: <b>${fmt(S.n*S.wp/1000,1)} kWp</b><br>A: ${fmt(cA.kwpOn,1)} kWp em ${fmt(cA.acOn,1)} kW · <b>overload ${fmt(oA)}%</b><br>B on-grid: ${fmt(cB.kwpOn,1)} kWp em ${fmt(cB.acOn,1)} kW · <b>overload ${fmt(oB)}%</b><br>B zero grid: ${fmt(cB.kwpZ,1)} kWp em ${fmt(cB.acZ,1)} kW · <b>overload ${fmt(oZ)}%</b>`;
+  const dE=b.gen-a.gen, dV=b.val-a.val, pb=S.cost/dV;
+  const best=sw.reduce((m,x)=>x[met]>m[met]?x:m,sw[0]);
+  $('kA').textContent=fE(a.gen); $('kA2').textContent=`clipping ${fmt(a.clip/a.dc*100,1)}% da geração CC · ${fmt(a.gen/(S.n*S.wp/1000))} kWh/kWp`;
+  $('kB').textContent=fE(b.gen); $('kB2').textContent=`perdas ${fmt((b.clip+b.curt)/b.dc*100,1)}% (clipping ${fmt(b.clip/b.dc*100,1)}% · zero grid ${fmt(b.curt/b.dc*100,1)}%)`;
+  $('kD').textContent=sgn(dE)+' kWh'; $('kD2').textContent=`${sgn(dE/a.gen*100,1)}% de energia por ano`;
+  $('kV').textContent=(dV<0?'−':'+')+'R$ '+fmt(Math.abs(dV)); $('kV2').textContent=dV>0?`payback simples ${fmt(pb,1)} anos sobre R$ ${fmt(S.cost)}`:'o cenário B não se paga com esses valores';
+  const bt=best.nz===0?'sem zero grid':`${best.nz} módulos (${fmt(best.nz*S.wp/1000,1)} kWp) no zero grid`;
+  $('finding').textContent=dE>=0
+    ? `Com ${nz} módulos no zero grid, o cenário B aproveita ${fmt(dE)} kWh/ano a mais (${sgn(dE/a.gen*100,1)}%) que o overload de ${fmt(oA)}% em um só inversor. Na varredura, o melhor resultado é com ${bt}.`
+    : `O overload de ${fmt(oA)}% aproveita ${fmt(-dE)} kWh/ano a mais que a divisão com ${nz} módulos no zero grid: a carga não absorve o zero grid. Na varredura, o melhor resultado é com ${bt}.`;
+  const cap=P.info.map((x,i)=>x.capped?MES[i]:null).filter(Boolean), sur=b.sur+a.sur;
+  const w=[];
+  if(cap.length)w.push(`Irradiação acima do céu limpo calculado em ${cap.join(', ')}: confira os valores, a latitude e o tipo de dado.`);
+  if(oA>100)w.push(`Overload do cenário A acima de 100%: confira o limite de entrada CC do fabricante do inversor.`);
+  if(S.limit&&sur>0)w.push(`Há créditos excedentes que não foram valorados (${fmt(a.sur)} kWh no A, ${fmt(b.sur)} kWh no B).`);
+  $('warn').hidden=!w.length; $('warn').textContent=w.join(' ');
+  $('tA').textContent=`A · overload ${fmt(oA)}%`; $('tB').textContent=`B · ${fmt(oB)}% on-grid + ${fmt(cB.kwpZ,1)} kWp zero grid`;
+  $('monT').textContent=dE>=0?'O ganho do zero grid se concentra nos meses de mais sol':'Onde o zero grid perde para o overload';
+  drawDay(); drawMon(); drawSw(); drawTab();
+}
+const nice=(mx,n)=>{const r=mx/n,p=10**Math.floor(Math.log10(r||1)),s=[1,2,2.5,5,10].find(v=>v*p>=r)*p;return s};
+const area=(xs,top,bot)=>`M${xs.map((x,i)=>x+','+top[i].toFixed(1)).join('L')}L${xs.map((x,i)=>x+','+bot[i].toFixed(1)).reverse().join('L')}Z`;
+const I0=30,I1=126;
+let dayData=null;
+function drawDay(){
+  const {p,P,cB}=last, cA=cfgA();
+  const dA=daySeries(p,P,cA,dMonth,dayMode), dB=daySeries(p,P,cB,dMonth,dayMode);
+  let ymax=0; for(let i=I0;i<I1;i++){ymax=Math.max(ymax,dA.on[i]+dA.loss[i],dB.on[i]+dB.zu[i]+dB.loss[i],dA.load[i]);}
+  const st=nice(ymax*1.05,4); ymax=Math.ceil(ymax*1.05/st)*st||10;
+  dayData={dA,dB};
+  [['sA',dA,cA.acOn*(1-p.lossAC)],['sB',dB,cB.acOn*(1-p.lossAC)]].forEach(([id,d,lim])=>panel($(id),d,ymax,st,lim));
+  let pk=I0; for(let i=I0;i<I1;i++)if(dA.on[i]+dA.loss[i]>dA.on[pk]+dA.loss[pk])pk=i;
+  readDay(pk);
+  const eA=sum(dA.on)*DT, eB=(sum(dB.on)+sum(dB.zu))*DT, lA=sum(dA.loss)*DT, lB=sum(dB.loss)*DT;
+  $('daySub').textContent=`${MES[dMonth]}, ${dayMode==='clear'?'dia de céu limpo':'média dos dias do mês'}: A entrega ${fmt(eA)} kWh e perde ${fmt(lA)} kWh; B entrega ${fmt(eB)} kWh e perde ${fmt(lB)} kWh.`;
+}
+const sum=a=>a.reduce((s,v)=>s+v,0);
+function panel(s,d,ymax,st,lim){
+  const W=s.clientWidth,H=s.clientHeight; if(!W)return;
+  const L=40,R=10,T=10,B=26, X=i=>L+((i+.5)*DT-I0*DT)/((I1-I0)*DT)*(W-L-R), Y=v=>T+(1-v/ymax)*(H-T-B);
+  const idx=[]; for(let i=I0;i<I1;i++)idx.push(i);
+  const xs=idx.map(i=>X(i).toFixed(1)), y0=idx.map(()=>Y(0)), y1=idx.map(i=>Y(d.on[i])), y2=idx.map(i=>Y(d.on[i]+d.zu[i])), y3=idx.map(i=>Y(d.on[i]+d.zu[i]+d.loss[i]));
+  let g='';
+  for(let v=0;v<=ymax+1e-6;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`;
+  const ev=W<420?4:2; for(let h=6;h<=20;h+=ev)g+=`<text x="${X(h/DT-.5)}" y="${H-6}" text-anchor="middle">${h}h</text>`;
+  g+=`<path d="${area(xs,y1,y0)}" fill="var(--on)"/><path d="${area(xs,y2,y1)}" fill="var(--zg)"/><path d="${area(xs,y3,y2)}" fill="url(#hatch)"/>`;
+  g+=`<path d="M${idx.map(i=>X(i).toFixed(1)+','+Y(d.load[i]).toFixed(1)).join('L')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--ink)" stroke-dasharray="4 4" stroke-width="1"/><text x="${L+6}" y="${Y(lim)-6}">limite CA on-grid ${fmt(lim,1)} kW</text>`;
+  g+=`<text x="${L}" y="${T+4}" text-anchor="start" dy="0" style="font-size:12px">kW</text><line class="xh" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/>`;
+  s.innerHTML=g;
+  s.onpointermove=e=>{const r=s.getBoundingClientRect(), f=(e.clientX-r.left-L)/(W-L-R), i=Math.min(I1-1,Math.max(I0,Math.round(I0+f*(I1-I0)-.5)));readDay(i);};
+  s._X=X;
+}
+function readDay(i){
+  const {dA,dB}=dayData, hh=(i+.5)*DT, t=`${Math.floor(hh)}h${String(Math.round((hh%1)*60)).padStart(2,'0')}`;
+  ['sA','sB'].forEach(id=>{const s=$(id),l=s.querySelector('.xh'); if(l&&s._X){l.setAttribute('x1',s._X(i));l.setAttribute('x2',s._X(i));l.setAttribute('visibility','visible');}});
+  $('dRead').innerHTML=`<b>${t}</b> · carga ${fmt(dA.load[i],1)} kW · A: on-grid <b>${fmt(dA.on[i],1)} kW</b>, perdida ${fmt(dA.loss[i],1)} kW · B: on-grid <b>${fmt(dB.on[i],1)} kW</b> + zero grid <b>${fmt(dB.zu[i],1)} kW</b>, perdida ${fmt(dB.loss[i],1)} kW`;
+}
+function drawMon(){
+  const {A,B}=last, d=A.months.map((a,i)=>B.months[i].gen-a.gen), mx=Math.max(...d.map(Math.abs))||1;
+  $('mRows').innerHTML=d.map((v,i)=>{const w=Math.abs(v)/mx*50;return `<div class="mrow"><span>${MES[i]}</span><div class="mtrack"><div class="mbar" style="${v>=0?`left:50%;background:var(--zg)`:`right:50%;background:var(--neg)`};width:${w}%"></div></div><span class="v">${sgn(v)} kWh</span></div>`}).join('');
+}
+function drawSw(){
+  const s=$('sSw'),W=s.clientWidth,H=s.clientHeight; if(!W)return;
+  const {sw,A}=last, ref=A.T[met==='kwh'?'gen':'val'], vals=sw.map(x=>x[met]).concat(ref);
+  let lo=Math.min(...vals),hi=Math.max(...vals); const pad=(hi-lo)*.12||hi*.05||1; lo-=pad; hi+=pad;
+  const st=nice(hi-lo,4); lo=Math.floor(lo/st)*st; hi=Math.ceil(hi/st)*st;
+  const L=W<520?52:64,R=14,T=14,B=34, nmax=S.n||1, X=n=>L+n/nmax*(W-L-R), Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  const u=met==='kwh'?(v=>fmt(v/1000,0)+(W<520?'':' MWh')):(v=>'R$ '+fmt(v/1000,0)+' mil');
+  let g='';
+  for(let v=lo;v<=hi+1e-6;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${u(v)}</text>`;
+  const xs=nice(nmax,W<520?3:6); for(let n=0;n<=nmax;n+=xs)g+=`<text x="${X(n)}" y="${H-14}" text-anchor="middle">${n}</text>`;
+  g+=`<text x="${W-R}" y="${H-1}" text-anchor="end">módulos no zero grid</text>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="var(--neg)" stroke-width="2" stroke-dasharray="6 4"/><text x="${W-R}" y="${Y(ref)-7}" text-anchor="end">A · overload</text>`;
+  g+=`<path d="M${sw.map(x=>X(x.nz).toFixed(1)+','+Y(x[met]).toFixed(1)).join('L')}" fill="none" stroke="var(--zg)" stroke-width="2.5"/>`;
+  const best=sw.reduce((m,x)=>x[met]>m[met]?x:m,sw[0]), cur=sw.reduce((m,x)=>Math.abs(x.nz-S.nz)<Math.abs(m.nz-S.nz)?x:m,sw[0]);
+  g+=`<circle cx="${X(best.nz)}" cy="${Y(best[met])}" r="6" fill="var(--zg)" stroke="var(--bg)" stroke-width="2"/><text x="${X(best.nz)}" y="${Y(best[met])-12}" text-anchor="${best.nz>nmax*.75?'end':best.nz<nmax*.25?'start':'middle'}">melhor: ${best.nz}</text>`;
+  g+=`<circle cx="${X(cur.nz)}" cy="${Y(cur[met])}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>`;
+  g+=`<line class="xh" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
+  s.innerHTML=g;
+  const rd=x=>{const l=s.querySelector('.xh');l.setAttribute('x1',X(x.nz));l.setAttribute('x2',X(x.nz));l.setAttribute('visibility','visible');
+    const d=x[met]-ref; $('swRead').innerHTML=`<b>${x.nz} módulos</b> no zero grid (${fmt(x.nz*S.wp/1000,1)} kWp; on-grid com overload ${fmt(ov((S.n-x.nz)*S.wp/1000,S.invB*S.qB*S.acx/100))}%): ${met==='kwh'?`<b>${fmt(x.kwh)} kWh/ano</b>, ${sgn(d)} kWh`:`<b>R$ ${fmt(x.brl)}/ano</b>, ${sgn(d)} R$`} em relação ao A`;};
+  s.onpointermove=e=>{const r=s.getBoundingClientRect(),n=(e.clientX-r.left-L)/(W-L-R)*nmax;rd(sw.reduce((m,x)=>Math.abs(x.nz-n)<Math.abs(m.nz-n)?x:m,sw[0]));};
+  rd(cur);
+  $('swT').textContent=best.nz===0?'Nesta configuração, mover módulos para o zero grid não compensa':`O melhor ponto é ${best.nz} módulos no zero grid`;
+}
+function drawTab(){
+  const {A,B}=last, cols=['Mês','CC disponível','A aproveitada','A clipping','B aproveitada','B clipping','B limitação zero grid','Zero grid usado','B − A'];
+  const row=(n,a,b)=>`<td>${n}</td><td>${fmt(a.dc)}</td><td>${fmt(a.gen)}</td><td>${fmt(a.clip)}</td><td>${fmt(b.gen)}</td><td>${fmt(b.clip)}</td><td>${fmt(b.curt)}</td><td>${fmt(b.zg)}</td><td>${sgn(b.gen-a.gen)}</td>`;
+  $('tbl').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${A.months.map((a,i)=>`<tr>${row(MES[i],a,B.months[i])}</tr>`).join('')}</tbody><tfoot><tr>${row('Ano',A.T,B.T)}</tr></tfoot>`;
+}
+
+// eventos
+let tmr=null; const later=()=>{clearTimeout(tmr);tmr=setTimeout(run,180)};
+$('inputs').addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.h!==undefined){$('pre').value='cus';}
+  if(t.id==='pre'||t.id==='pk'){const pr=PRE[$('pre').value];if(pr.s){const pk=num($('pk').value)||0;pr.s.forEach((x,h)=>$('h'+h).value=String(+(x*pk).toFixed(1)).replace('.',','));}}
+  later();
+});
+$('inputs').addEventListener('change',later);
+$('inputs').addEventListener('paste',e=>{
+  const t=e.target; if(!t.dataset||(t.dataset.g===undefined&&t.dataset.h===undefined))return;
+  const vals=(e.clipboardData.getData('text')||'').trim().split(/[\t;\n\r ]+/).filter(Boolean); if(vals.length<2)return;
+  e.preventDefault(); const g=t.dataset.g, i0=+(g?t.dataset.i:t.dataset.h), max=g?12:24;
+  vals.forEach((v,k)=>{const el=g?$(g+(i0+k)):$('h'+(i0+k)); if(el&&i0+k<max)el.value=v;});
+  if(!g)$('pre').value='cus'; later();
+});
+$('dMonth').innerHTML=MES.map((m,i)=>`<option value="${i}">${['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][i]}</option>`).join('');
+$('dMonth').onchange=e=>{dMonth=+e.target.value;drawDay()};
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{dayMode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawDay()});
+document.querySelectorAll('[data-met]').forEach(b=>b.onclick=()=>{met=b.dataset.met;document.querySelectorAll('[data-met]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+$('bReset').onclick=()=>{S=structuredClone(DEF);fill();run();toast('Exemplo restaurado')};
+function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,1800)}
+$('bCopy').onclick=async()=>{
+  const {A,B}=last,a=A.T,b=B.T,cA=cfgA(),cB=last.cB;
+  const txt=[`Estudo de geração: overload × zero grid`,
+  `Módulos: ${S.n} × ${S.wp} Wp = ${fmt(S.n*S.wp/1000,1)} kWp`,
+  `A: ${fmt(cA.acOn,1)} kW on-grid, overload ${fmt(ov(cA.kwpOn,cA.acOn))}% → ${fmt(a.gen)} kWh/ano (clipping ${fmt(a.clip)} kWh, ${fmt(a.clip/a.dc*100,1)}%)`,
+  `B: ${fmt(cB.acOn,1)} kW on-grid (${fmt(ov(cB.kwpOn,cB.acOn))}%) + ${fmt(cB.acZ,1)} kW zero grid com ${Math.round(S.nz)} módulos → ${fmt(b.gen)} kWh/ano (clipping ${fmt(b.clip)} kWh, limitação zero grid ${fmt(b.curt)} kWh)`,
+  `Diferença B − A: ${sgn(b.gen-a.gen)} kWh/ano (${sgn((b.gen-a.gen)/a.gen*100,1)}%) · ${sgn(b.val-a.val)} R$/ano`,
+  (b.val>a.val?`Payback simples do custo adicional (R$ ${fmt(S.cost)}): ${fmt(S.cost/(b.val-a.val),1)} anos`:'Cenário B não se paga com esses valores')].join('\n');
+  try{await navigator.clipboard.writeText(txt);toast('Resumo copiado')}catch(e){toast('Não foi possível copiar')}
+};
+const ro=new ResizeObserver(()=>{if(last){drawDay();drawSw();}});
+['sA','sB','sSw'].forEach(id=>ro.observe($(id)));
+fill(); run();
+}
+</script>
+</body>
+</html>
