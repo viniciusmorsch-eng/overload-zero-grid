@@ -1,0 +1,17 @@
+{
+  "name": "overload-zero-grid",
+  "private": true,
+  "description": "Calculadora de estudo de geração FV: só on-grid com overload × on-grid + zero grid",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node tests/model.test.mjs && node tests/ui.test.mjs",
+    "test:model": "node tests/model.test.mjs",
+    "test:ui": "npm run build && node tests/ui.test.mjs"
+  },
+  "devDependencies": {
+    "jspdf": "2.5.1",
+    "jspdf-autotable": "3.8.2",
+    "playwright": "1.49.1"
+  }
+}
