@@ -239,6 +239,7 @@ const sgn=(x,d=0)=>(x>0?'+':x<0?'−':'')+fmt(Math.abs(x),d);
 const fE=x=>Math.abs(x)>=10000?fmt(x/1000,1)+' MWh':fmt(x)+' kWh';
 const SIMPLE=['wp','n','invA','qA','invB','qB','invZ','qZ','nz','acx','pk','wd','wePct','margin','lat','lon','tz','tilt','az','fB','tiltB','azB','lossDC','eta','lossAC','gam','noct','alb','mI','va','vi','cost'];
 let S;
+try{if(location.hash==='#reset'){localStorage.removeItem('ovzg1');history.replaceState(null,'',location.pathname)}}catch(e){}
 try{S=Object.assign(structuredClone(DEF),JSON.parse(localStorage.getItem('ovzg1')||'{}'))}catch(e){S=structuredClone(DEF)}
 let dayMode='clear', met='kwh', dMonth=0, last=null;
 
@@ -255,8 +256,9 @@ function read(){
   S.prio=$('prO').checked?'on':'zg';
   ['hsp','temp','sz'].forEach(g=>{for(let i=0;i<12;i++){const v=num($(g+i).value); if(isFinite(v))S[g][i]=v;}});
   for(let h=0;h<24;h++){const v=num($('h'+h).value); if(isFinite(v))S.load[h]=Math.max(0,v);}
-  try{localStorage.setItem('ovzg1',JSON.stringify(S))}catch(e){}
+  ['wp','n','invA','qA','invB','qB','invZ','qZ','nz','acx','pk','wd','wePct','margin','lossDC','lossAC','cost','va','vi'].forEach(k=>{S[k]=Math.max(0,S[k])});
 }
+const save=()=>{try{localStorage.setItem('ovzg1',JSON.stringify(S))}catch(e){}};
 function params(){
   return {lat:S.lat,lon:S.lon,tz:S.tz,tilt:S.tilt,az:S.az,fB:Math.min(1,Math.max(0,S.fB/100)),tiltB:S.tiltB,azB:S.azB,alb:S.alb,dtype:S.dtype,
     hsp:S.hsp.map(v=>Math.max(0.05,v)),temp:S.temp,nu:+S.nu,mI:Math.min(.95,Math.max(0,S.mI/100)),gam:S.gam/100,noct:S.noct,lossDC:S.lossDC/100,
@@ -274,7 +276,7 @@ function run(){
   const nzs=new Set([Math.min(S.n,Math.max(0,Math.round(S.nz)))]); for(let i=0;i<=npt;i++)nzs.add(Math.round(i*S.n/npt));
   [...nzs].sort((x,y)=>x-y).forEach(nz=>{const r=simulate(p,P,cfgB(nz)).T; sw.push({nz,kwh:r.gen,brl:r.val});});
   last={p,P,A,B,sw,cB};
-  render();
+  render(); save();
 }
 function render(){
   const {P,A,B,sw,cB}=last, a=A.T, b=B.T, cA=cfgA();
@@ -300,7 +302,8 @@ function render(){
   $('monT').textContent=dE>=0?'O ganho do zero grid se concentra nos meses de mais sol':'Onde o zero grid perde para o overload';
   drawDay(); drawMon(); drawSw(); drawTab();
 }
-const nice=(mx,n)=>{const r=mx/n,p=10**Math.floor(Math.log10(r||1)),s=[1,2,2.5,5,10].find(v=>v*p>=r)*p;return s};
+const nice=(mx,n)=>{const r=Math.abs(mx/n);if(!isFinite(r)||r<=0)return 1;const p=10**Math.floor(Math.log10(r));return [1,2,2.5,5,10].find(v=>v*p>=r)*p};
+const ticks=(lo,hi,st)=>{const k=Math.min(60,Math.max(0,Math.round((hi-lo)/st)));return Array.from({length:k+1},(_,i)=>lo+i*st)};
 const area=(xs,top,bot)=>`M${xs.map((x,i)=>x+','+top[i].toFixed(1)).join('L')}L${xs.map((x,i)=>x+','+bot[i].toFixed(1)).reverse().join('L')}Z`;
 const I0=30,I1=126;
 let dayData=null;
@@ -308,7 +311,7 @@ function drawDay(){
   const {p,P,cB}=last, cA=cfgA();
   const dA=daySeries(p,P,cA,dMonth,dayMode), dB=daySeries(p,P,cB,dMonth,dayMode);
   let ymax=0; for(let i=I0;i<I1;i++){ymax=Math.max(ymax,dA.on[i]+dA.loss[i],dB.on[i]+dB.zu[i]+dB.loss[i],dA.load[i]);}
-  const st=nice(ymax*1.05,4); ymax=Math.ceil(ymax*1.05/st)*st||10;
+  if(!(ymax>0))ymax=1; const st=nice(ymax*1.05,4); ymax=Math.ceil(ymax*1.05/st)*st;
   dayData={dA,dB};
   [['sA',dA,cA.acOn*(1-p.lossAC)],['sB',dB,cB.acOn*(1-p.lossAC)]].forEach(([id,d,lim])=>panel($(id),d,ymax,st,lim));
   let pk=I0; for(let i=I0;i<I1;i++)if(dA.on[i]+dA.loss[i]>dA.on[pk]+dA.loss[pk])pk=i;
@@ -323,7 +326,7 @@ function panel(s,d,ymax,st,lim){
   const idx=[]; for(let i=I0;i<I1;i++)idx.push(i);
   const xs=idx.map(i=>X(i).toFixed(1)), y0=idx.map(()=>Y(0)), y1=idx.map(i=>Y(d.on[i])), y2=idx.map(i=>Y(d.on[i]+d.zu[i])), y3=idx.map(i=>Y(d.on[i]+d.zu[i]+d.loss[i]));
   let g='';
-  for(let v=0;v<=ymax+1e-6;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`;
+  ticks(0,ymax,st).forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${fmt(v,st<1?1:0)}</text>`});
   const ev=W<420?4:2; for(let h=6;h<=20;h+=ev)g+=`<text x="${X(h/DT-.5)}" y="${H-6}" text-anchor="middle">${h}h</text>`;
   g+=`<path d="${area(xs,y1,y0)}" fill="var(--on)"/><path d="${area(xs,y2,y1)}" fill="var(--zg)"/><path d="${area(xs,y3,y2)}" fill="url(#hatch)"/>`;
   g+=`<path d="M${idx.map(i=>X(i).toFixed(1)+','+Y(d.load[i]).toFixed(1)).join('L')}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
@@ -345,13 +348,13 @@ function drawMon(){
 function drawSw(){
   const s=$('sSw'),W=s.clientWidth,H=s.clientHeight; if(!W)return;
   const {sw,A}=last, ref=A.T[met==='kwh'?'gen':'val'], vals=sw.map(x=>x[met]).concat(ref);
-  let lo=Math.min(...vals),hi=Math.max(...vals); const pad=(hi-lo)*.12||hi*.05||1; lo-=pad; hi+=pad;
+  let lo=Math.min(...vals),hi=Math.max(...vals); const pad=Math.max((hi-lo)*.12,Math.abs(hi)*.02,1); lo-=pad; hi+=pad;
   const st=nice(hi-lo,4); lo=Math.floor(lo/st)*st; hi=Math.ceil(hi/st)*st;
   const L=W<520?52:64,R=14,T=14,B=34, nmax=S.n||1, X=n=>L+n/nmax*(W-L-R), Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
-  const u=met==='kwh'?(v=>fmt(v/1000,0)+(W<520?'':' MWh')):(v=>'R$ '+fmt(v/1000,0)+' mil');
+  const big=hi>=20000, u=met==='kwh'?(v=>big?fmt(v/1000,0)+(W<520?'':' MWh'):fmt(v)+(W<520?'':' kWh')):(v=>big?'R$ '+fmt(v/1000,0)+' mil':'R$ '+fmt(v));
   let g='';
-  for(let v=lo;v<=hi+1e-6;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${u(v)}</text>`;
-  const xs=nice(nmax,W<520?3:6); for(let n=0;n<=nmax;n+=xs)g+=`<text x="${X(n)}" y="${H-14}" text-anchor="middle">${n}</text>`;
+  ticks(lo,hi,st).forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${u(v)}</text>`});
+  const xs=Math.max(1,nice(nmax,W<520?3:6)); ticks(0,Math.floor(nmax/xs)*xs,xs).forEach(n=>{g+=`<text x="${X(n)}" y="${H-14}" text-anchor="middle">${n}</text>`});
   g+=`<text x="${W-R}" y="${H-1}" text-anchor="end">módulos no zero grid</text>`;
   g+=`<line x1="${L}" x2="${W-R}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="var(--neg)" stroke-width="2" stroke-dasharray="6 4"/><text x="${W-R}" y="${Y(ref)-7}" text-anchor="end">A · overload</text>`;
   g+=`<path d="M${sw.map(x=>X(x.nz).toFixed(1)+','+Y(x[met]).toFixed(1)).join('L')}" fill="none" stroke="var(--zg)" stroke-width="2.5"/>`;
