@@ -43,7 +43,7 @@ await t('nenhuma largura de tela gera rolagem lateral (390, 760, 1400)', async (
 });
 
 await t('valores extremos em qualquer campo não travam a página', async () => {
-  const campos = ['on-inv-0', 'on-mq-0', 'on-mw-0', 'zg-inv-0', 'zg-mq-0', 'zg-mw-0', 'cm', 'acx', 'pk', 'wd', 'wePct', 'margin', 'tilt', 'az', 'fB', 'lossDC', 'eta', 'mI', 'va', 'vi', 'cost', 'lat', 'hsp0', 'temp0', 'h12', 'sz0'];
+  const campos = ['a-inv-0', 'a-mq-0', 'a-mw-0', 'on-inv-0', 'on-mq-0', 'on-mw-0', 'zg-inv-0', 'zg-mq-0', 'zg-mw-0', 'cm', 'acx', 'pk', 'wd', 'wePct', 'margin', 'tilt', 'az', 'fB', 'lossDC', 'eta', 'mI', 'va', 'vi', 'cost', 'lat', 'hsp0', 'temp0', 'h12', 'sz0'];
   const { pg, ctx, erros } = await nova();
   for (const modo of ['det', 'med']) {
     await set(pg, 'lmode', modo);
@@ -70,7 +70,27 @@ await t('dados salvos no formato antigo são convertidos', async () => {
   await pg.reload(); await pg.waitForTimeout(700);
   assert.match(await pg.textContent('#tot-on'), /152 módulos · 97,3 kWp/);
   assert.match(await pg.textContent('#tot-zg'), /82 módulos · 52,5 kWp/);
+  assert.match(await pg.textContent('#tot-a'), /234 módulos · 149,8 kWp em 75,0 kW/);
+  // estado salvo antes do bloco próprio do A: A vira a soma do on-grid + zero grid (mesmo resultado de antes)
+  await pg.evaluate(() => localStorage.setItem('ovzg1', JSON.stringify({ on: { inv: [75], mod: [[176, 640]] }, zg: { inv: [40], mod: [[94, 640], [10, 550]] } })));
+  await pg.reload(); await pg.waitForTimeout(700);
+  assert.match(await pg.textContent('#tot-a'), /280 módulos · 178,3 kWp em 75,0 kW/);
   await ctx.close();
+});
+
+await t('sistema A tem módulos e inversor próprios', async () => {
+  const { pg, ctx, erros } = await nova();
+  assert.match(await pg.textContent('#tot-a'), /246 módulos · 150,1 kWp em 75,0 kW/);
+  await set(pg, 'a-mq-0', '200'); await set(pg, 'a-inv-0', '100');
+  const r = await vivo(pg);
+  assert.doesNotMatch(r, /\+22\.950/);
+  assert.match(await pg.textContent('#tot-a'), /200 módulos · 122,0 kWp em 100,0 kW/);
+  assert.match(await pg.textContent('#tot-on'), /164 módulos · 100,0 kWp em 75,0 kW/);
+  assert.match(await pg.textContent('#cmpTbl'), /Total de módulos200 · 122,0 kWp246 · 150,1 kWp\+46 · \+28,1 kWp/);
+  assert.match(await pg.textContent('#cmpS'), /A tem 200 módulos/);
+  await set(pg, 'a-mq-0', '246'); await set(pg, 'a-inv-0', '75');
+  assert.match(await vivo(pg), /\+22\.950/);
+  assert.deepEqual(erros, []); await ctx.close();
 });
 
 await t('modo Média aceita 12 consumos mensais e guarda entre recargas', async () => {

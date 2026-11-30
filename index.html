@@ -94,6 +94,9 @@ input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visi
 .sysf{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;margin-top:14px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}
 .sysf .pill{margin-left:0}
 .cmp{font-size:13px;color:var(--mut);margin:10px 0 0}
+.cmp:empty{display:none}
+.sysh{font-family:Archivo,sans-serif;font-weight:800;font-size:15px;margin:24px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+.sysh:first-child{margin-top:0;padding-top:0;border-top:0}
 .cmp b{color:var(--ink);font-weight:600}
 .tot{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mut);margin-top:10px}
 .tot b{color:var(--ink)}
@@ -218,7 +221,7 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink)}
       </section>
       <section class="card" id="cSw">
         <h2 id="swT">Quanto colocar no zero grid</h2>
-        <p class="sub">Mesmos módulos e mesmos inversores, mudando só quanto vai para o zero grid. A linha tracejada é o A (só on-grid).</p>
+        <p class="sub">Módulos e inversores do B, mudando só quanto deles vai para o zero grid. A linha tracejada é o A (só on-grid).</p>
         <div class="bar"><div class="seg" role="group" aria-label="Métrica"><button type="button" data-met="kwh" aria-pressed="true">Energia</button><button type="button" data-met="brl" aria-pressed="false">Valor em R$</button></div></div>
         <div class="fig" style="min-height:280px"><svg id="sSw" role="img" aria-label="Energia aproveitada em função dos módulos no zero grid"></svg></div>
         <div class="readout" id="swRead"></div>
@@ -399,7 +402,7 @@ const PRE={
   res:{n:'Residencial',we:100,s:[.3,.25,.25,.25,.25,.3,.45,.5,.4,.35,.35,.4,.45,.4,.35,.35,.4,.6,.9,1,.95,.8,.6,.4]},
   cus:{n:'Personalizado',s:null}
 };
-const DEF={titulo:'',on:{inv:[75],mod:[[164,610]]},zg:{inv:[50],mod:[[82,610]]},acx:100,
+const DEF={titulo:'',a:{inv:[75],mod:[[246,610]]},on:{inv:[75],mod:[[164,610]]},zg:{inv:[50],mod:[[82,610]]},acx:100,
   lmode:'det',cm:1500,cm12:false,cmm:null,pre:'ind1',pk:60,wd:22,wePct:25,prio:'zg',margin:3,
   lat:-26.48,lon:-49.07,tz:-3,tilt:10,az:0,fB:0,tiltB:10,azB:0,dtype:'ghi',
   lossDC:6,eta:97.5,lossAC:1,gam:-0.34,noct:44,alb:0.2,mI:50,nu:'4',
@@ -412,8 +415,8 @@ const F=(id,l,u,cls)=>`<label class="f${cls?' '+cls:''}" for="${id}">${l}<span c
 const G12=(k,step)=>`<div class="grid12" data-g="${k}">${MES.map((m,i)=>`<label>${m}<input id="${k}${i}" inputmode="decimal" data-g="${k}" data-i="${i}" autocomplete="off"></label>`).join('')}</div>`;
 const SEC=(id,title,body,open)=>`<details class="sec"${open?' open':''} id="${id}"><summary><span class="st">${title}</span><span class="ss" id="ss-${id}"></span></summary><div class="body">${body}</div></details>`;
 document.getElementById('secs').innerHTML=
-SEC('son','Sistema on-grid',`<div id="blk-on"></div><p class="cmp" id="cmpA"></p>`,true)+
-SEC('szg','Sistema zero grid',`<div id="blk-zg"></div>`,true)+
+SEC('sa','A · Sistema on-grid',`<p class="cmp" style="margin:0 0 14px">Cenário só on-grid: todos os módulos deste bloco nestes inversores.</p><div id="blk-a"></div>`,true)+
+SEC('sb','B · Sistema on-grid + zero grid',`<p class="sysh">On-grid</p><div id="blk-on"></div><p class="sysh">Zero grid</p><div id="blk-zg"></div><p class="cmp" id="cmpA"></p>`,true)+
 SEC('carga','Carga da unidade',`
 <label class="f full" for="lmode">Como informar a carga<select id="lmode"><option value="med">Média · só o consumo mensal (grupo B)</option><option value="det">Detalhada · demanda e perfil hora a hora</option></select></label>
 <div class="g2" style="margin-top:10px"><label class="f full" for="pre">Perfil de uso<select id="pre">${Object.entries(PRE).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></label><label class="radio full only-med" style="grid-column:1/-1"><input type="checkbox" id="cm12">Informar o consumo de cada mês (12 valores da fatura)</label>${F('cm','Consumo médio mensal','kWh/mês','full only-med only-m1')}<div class="full only-m12" style="grid-column:1/-1"><p class="lbl" style="margin-top:0">Consumo por mês (kWh) · dá para colar os 12 valores de uma vez</p>${G12('cmm')}</div>${F('pk','Demanda de pico','kW','full only-det')}${F('wd','Dias úteis/mês','dias')}${F('wePct','Fim de semana','% útil')}</div>
@@ -452,11 +455,12 @@ let S;
 try{if(location.hash==='#reset'){localStorage.removeItem('ovzg1');history.replaceState(null,'',location.pathname)}}catch(e){}
 try{const o=JSON.parse(localStorage.getItem('ovzg1')||'{}');
   if(!o.on&&o.wp){const nz=Math.min(o.n||0,o.nz||0);o.on={inv:Array(Math.max(1,o.qB||1)).fill(o.invB||75),mod:[[(o.n||0)-nz,o.wp]]};o.zg={inv:Array(Math.max(1,o.qZ||1)).fill(o.invZ||50),mod:[[nz,o.wp]]};}
+  if(!o.a&&o.on&&o.zg){const mm=new Map();[...o.on.mod,...o.zg.mod].forEach(([q,w])=>mm.set(w,(mm.get(w)||0)+q));o.a={inv:[...o.on.inv],mod:[...mm].map(([w,q])=>[q,w])};}
   S=Object.assign(structuredClone(DEF),o);}catch(e){S=structuredClone(DEF)}
 if(!Array.isArray(S.cmm)||S.cmm.length!==12||!S.cmm.every(v=>isFinite(v)))S.cmm=Array(12).fill(S.cm);
 let dayMode='clear', met='kwh', dMonth=0, last=null;
 
-const SYS={on:'on-grid',zg:'zero grid'};
+const SYS={a:'on-grid (A)',on:'on-grid',zg:'zero grid'};
 const kwpOf=s=>S[s].mod.reduce((a,[q,w])=>a+q*w/1000,0), acOf=s=>S[s].inv.reduce((a,v)=>a+v,0)*S.acx/100, nOf=s=>S[s].mod.reduce((a,[q])=>a+q,0);
 const wRef=()=>{const s=nOf('zg')>0?'zg':'on', n=nOf(s); return n>0?kwpOf(s)*1000/n:0};
 const modsFor=kz=>{const w=wRef(); return w>0?Math.round(kz*1000/w):0};
@@ -469,14 +473,14 @@ function drawSys(s){
 <div class="sysf"><span id="tot-${s}"></span><span class="pill" id="pill-${s}"></span></div>`;
 }
 function readSys(){
-  for(const s of ['on','zg']){
+  for(const s of ['a','on','zg']){
     S[s].inv=S[s].inv.map((x,i)=>{const e=$(`${s}-inv-${i}`),v=e?num(e.value):NaN;return isFinite(v)?Math.max(0,v):x});
     S[s].mod=S[s].mod.map(([q,w],i)=>{const a=$(`${s}-mq-${i}`),b=$(`${s}-mw-${i}`),vq=a?num(a.value):NaN,vw=b?num(b.value):NaN;return [isFinite(vq)?Math.max(0,Math.round(vq)):q,isFinite(vw)?Math.max(0,vw):w]});
   }
 }
 function fill(){
   $('titulo').value=S.titulo||'';
-  drawSys('on'); drawSys('zg');
+  drawSys('a'); drawSys('on'); drawSys('zg');
   SIMPLE.forEach(k=>$(k).value=String(S[k]).replace('.',','));
   $('lmode').value=S.lmode; $('pre').value=S.pre; $('dtype').value=S.dtype; modo(); $('nu').value=S.nu; $('limit').checked=!!S.limit; $('cm12').checked=!!S.cm12; modo();
   $(S.prio==='on'?'prO':'prZ').checked=true;
@@ -512,7 +516,7 @@ function params(){
     eta:S.eta/100,lossAC:S.lossAC/100,load:C.load,sz:C.sz,wd:Math.max(0,S.wd),we:Math.max(0,S.wePct/100),prio:S.prio,margin:Math.max(0,S.margin/100),
     va:S.va,vi:S.vi,limit:S.limit};
 }
-const cfgA=()=>({kwpOn:kwpOf('on')+kwpOf('zg'),acOn:acOf('on'),kwpZ:0,acZ:0});
+const cfgA=()=>({kwpOn:kwpOf('a'),acOn:acOf('a'),kwpZ:0,acZ:0});
 const cfgB=kz=>{const K=kwpOf('on')+kwpOf('zg');kz=Math.min(K,Math.max(0,kz));return {kwpOn:K-kz,acOn:acOf('on'),kwpZ:kz,acZ:acOf('zg')}};
 const ov=(kwp,ac)=>ac>0?(kwp/ac-1)*100:NaN;
 const ovT=o=>!isFinite(o)?'sem inversor':o<0?`DC/CA ${fmt(1+o/100,2)}`:`overload ${fmt(o)}%`;
@@ -528,20 +532,21 @@ function run(){
 const ovS=o=>!isFinite(o)?'–':o<0?`DC/CA ${fmt(1+o/100,2)}`:`${fmt(o)}%`;
 function nomes(){const {cB}=last,cA=cfgA();return {A:'Só on-grid',Ad:`overload ${ovS(ov(cA.kwpOn,cA.acOn))}`,B:'On-grid + zero grid',Bd:`overload ${ovS(ov(cB.kwpOn,cB.acOn))} + zero grid`};}
 function cmpData(){
-  const {A,B,cB}=last,a=A.T,b=B.T,cA=cfgA(),K=cA.kwpOn,dV=b.val-a.val,N=nomes();
+  const {A,B,cB}=last,a=A.T,b=B.T,cA=cfgA(),KA=cA.kwpOn,KB=cB.kwpOn+cB.kwpZ,dV=b.val-a.val,N=nomes();
   const invs=s=>S[s].inv.map(v=>fmt(v,1)).join(' + ')+' kW', dk=(x,y,inv)=>{const v=y-x,g=inv?-v:v;return [sgn(v),g>0?'up':g<0?'dn':'']};
   const pct=(x,y)=>x>0?` (${sgn((y-x)/x*100,1)}%)`:'';
   return {N,groups:[
    {t:'Configuração',rows:[
-    ['Inversor on-grid',invs('on'),invs('on'),''],
-    ['Módulos no on-grid',`${fmt(nOf('on')+nOf('zg'))} · ${fmt(cA.kwpOn,1)} kWp`,`${fmt(nOf('on'))} · ${fmt(cB.kwpOn,1)} kWp`,''],
+    ['Inversor on-grid',invs('a'),invs('on'),''],
+    ['Módulos no on-grid',`${fmt(nOf('a'))} · ${fmt(cA.kwpOn,1)} kWp`,`${fmt(nOf('on'))} · ${fmt(cB.kwpOn,1)} kWp`,''],
     ['Overload do on-grid',ovS(ov(cA.kwpOn,cA.acOn)),ovS(ov(cB.kwpOn,cB.acOn)),'',1],
-    ['Sistema zero grid','não tem',`${invs('zg')} · ${fmt(nOf('zg'))} módulos · ${fmt(cB.kwpZ,1)} kWp`,'']]},
+    ['Sistema zero grid','não tem',`${invs('zg')} · ${fmt(nOf('zg'))} módulos · ${fmt(cB.kwpZ,1)} kWp`,''],
+    ['Total de módulos',`${fmt(nOf('a'))} · ${fmt(KA,1)} kWp`,`${fmt(nOf('on')+nOf('zg'))} · ${fmt(KB,1)} kWp`,Math.abs(KB-KA)>1e-6?`${sgn(nOf('on')+nOf('zg')-nOf('a'))} · ${sgn(KB-KA,1)} kWp`:'',1]]},
    {t:'Resultado no ano',rows:[
     ['Energia aproveitada (kWh)',fmt(a.gen),fmt(b.gen),[dk(a.gen,b.gen)[0]+pct(a.gen,b.gen),dk(a.gen,b.gen)[1]],1],
     ['Perdida em clipping (kWh)',fmt(a.clip),fmt(b.clip),dk(a.clip,b.clip,1)],
     ['Zero grid sem carga (kWh)','–',fmt(b.curt),''],
-    ['Produtividade (kWh/kWp)',K>0?fmt(a.gen/K):'–',K>0?fmt(b.gen/K):'–',K>0?dk(a.gen/K,b.gen/K):''],
+    ['Produtividade (kWh/kWp)',KA>0?fmt(a.gen/KA):'–',KB>0?fmt(b.gen/KB):'–',KA>0&&KB>0?dk(a.gen/KA,b.gen/KB):''],
     ['Consumida na hora (kWh)',fmt(a.self),fmt(b.self),dk(a.self,b.self)],
     ['Injetada na rede (kWh)',fmt(a.inj),fmt(b.inj),dk(a.inj,b.inj)],
     ['Valor da energia (R$/ano)',fmt(a.val),fmt(b.val),[(dV<0?'−':'+')+'R$ '+fmt(Math.abs(dV)),dV>0?'up':dV<0?'dn':''],1],
@@ -549,21 +554,21 @@ function cmpData(){
 }
 function render(){
   const {P,A,B,sw,cB,p}=last, a=A.T, b=B.T, cA=cfgA();
-  const kwp=cA.kwpOn, nMod=nOf('on')+nOf('zg'), oA=ov(cA.kwpOn,cA.acOn), oB=ov(cB.kwpOn,cB.acOn), oZ=ov(cB.kwpZ,cB.acZ);
+  const kwp=cA.kwpOn, nMod=nOf('a'), nB=nOf('on')+nOf('zg'), kwpB=cB.kwpOn+cB.kwpZ, igual=Math.abs(kwpB-kwp)<1e-6&&nB===nMod, oA=ov(cA.kwpOn,cA.acOn), oB=ov(cB.kwpOn,cB.acOn), oZ=ov(cB.kwpZ,cB.acZ);
   const pill=(id,o,txt)=>{const e=$(id);e.textContent=txt;e.classList.toggle('hot',o>100)};
-  for(const [s,k,ac,o] of [['on',cB.kwpOn,cB.acOn,oB],['zg',cB.kwpZ,cB.acZ,oZ]]){
+  for(const [s,k,ac,o] of [['a',cA.kwpOn,cA.acOn,oA],['on',cB.kwpOn,cB.acOn,oB],['zg',cB.kwpZ,cB.acZ,oZ]]){
     $('tot-'+s).innerHTML=`<b style="color:var(--ink)">${fmt(nOf(s))} módulos · ${fmt(k,1)} kWp</b> em ${fmt(ac,1)} kW`;
     pill('pill-'+s,o,ovT(o));
   }
-  $('cmpA').innerHTML=`No comparativo, o <b>Só on-grid</b> liga todos os ${fmt(nMod)} módulos (on-grid + zero grid, ${fmt(kwp,1)} kWp) nestes inversores: <b>overload ${ovS(oA)}</b>.`;
+  $('cmpA').innerHTML=`B soma <b>${fmt(nB)} módulos · ${fmt(kwpB,1)} kWp</b>${igual?', a mesma quantidade do A.':`; o A tem ${fmt(nMod)} módulos · ${fmt(kwp,1)} kWp (<b>${sgn(kwpB-kwp,1)} kWp</b> no B).`}`;
   // curva de carga
   const L=p.load, Lm=Math.max(...L,0), hp=L.indexOf(Lm);
   $('lbars').innerHTML=L.map((v,h)=>`<i style="height:${Lm>0?v/Lm*100:0}%" title="${h}h · ${fmt(v,1)} kW"></i>`).join('');
   $('lcI').innerHTML=`pico <b>${fmt(Lm,1)} kW</b> às ${hp}h · <b>${fmt(a.cons/12)} kWh</b>/mês`;
   // resumos das seções fechadas
   const avg=S.hsp.reduce((s,v)=>s+v,0)/12;
-  $('ss-son').textContent=`${fmt(cB.kwpOn,1)} kWp em ${fmt(cB.acOn,1)} kW · ${ovT(oB)}`;
-  $('ss-szg').textContent=`${fmt(cB.kwpZ,1)} kWp em ${fmt(cB.acZ,1)} kW · ${ovT(oZ)}`;
+  $('ss-sa').textContent=`${fmt(cA.kwpOn,1)} kWp em ${fmt(cA.acOn,1)} kW · ${ovT(oA)}`;
+  $('ss-sb').textContent=`on-grid ${fmt(cB.kwpOn,1)} kWp · ${ovT(oB)} + zero grid ${fmt(cB.kwpZ,1)} kWp em ${fmt(cB.acZ,1)} kW`;
   $('ss-carga').textContent=S.lmode==='med'?`${fmt(cmAvg())} kWh/mês${S.cm12?' (média)':''} · ${PRE[S.pre].n}`:`${PRE[S.pre].n} · pico ${fmt(Lm,1)} kW`;
   $('ss-zgs').textContent=`${S.prio==='on'?'On-grid atende primeiro':'Zero grid atende primeiro'} · margem ${fmt(S.margin,1)}%`;
   $('ss-loc').textContent=`${fmt(S.lat,2)}°, ${fmt(S.lon,2)}° · ${fmt(S.tilt)}° · ${fmt(avg,2)} kWh/m²·dia`;
@@ -574,7 +579,7 @@ function render(){
   {const C=cmpData(),N=C.N,lb=['A · só on-grid','B · com zero grid','B − A'];
    $('cmpTbl').innerHTML=`<thead><tr><th></th><th><b class="bdg">A</b>${N.A}<small>${N.Ad}</small></th><th><b class="bdg">B</b>${N.B}<small>${N.Bd}</small></th><th>Diferença<small>B − A</small></th></tr></thead><tbody>${C.groups.map(g=>`<tr class="g"><td colspan="4">${g.t}</td></tr>`+g.rows.map(([l,x,y,d,k])=>{const [dt,dc]=Array.isArray(d)?d:[d,''];return `<tr${k?' class="k"':''}><td>${l}</td><td data-l="${lb[0]}">${x}</td><td data-l="${lb[1]}">${y}</td><td data-l="${lb[2]}"${dc?` class="${dc}"`:''}>${dt}</td></tr>`}).join('')).join('')}</tbody>`;
    $('cmpT').textContent=dE>=0?`Com zero grid: ${sgn(dE)} kWh/ano (${sgn(dE/a.gen*100,1)}%) e ${dV<0?'−':'+'}R$ ${fmt(Math.abs(dV))}/ano`:`Sem zero grid é melhor: o só on-grid aproveita ${fmt(-dE)} kWh/ano a mais`;
-   $('cmpS').textContent=`Só on-grid com overload de ${ovS(oA)} contra on-grid com overload de ${ovS(oB)} mais um zero grid de ${fmt(cB.acZ,1)} kW. Os dois usam os mesmos ${fmt(nMod)} módulos e o mesmo inversor on-grid: no segundo, ${fmt(nOf('zg'))} módulos (${fmt(cB.kwpZ,1)} kWp) saem do on-grid e vão para o zero grid.`;}
+   $('cmpS').textContent=`Só on-grid com overload de ${ovS(oA)} contra on-grid com overload de ${ovS(oB)} mais um zero grid de ${fmt(cB.acZ,1)} kW. ${igual?`Os dois têm ${fmt(nMod)} módulos (${fmt(kwp,1)} kWp): no segundo, ${fmt(nOf('zg'))} deles (${fmt(cB.kwpZ,1)} kWp) ficam no zero grid.`:`A tem ${fmt(nMod)} módulos (${fmt(kwp,1)} kWp) em ${fmt(cA.acOn,1)} kW; B tem ${fmt(nB)} módulos (${fmt(kwpB,1)} kWp), ${fmt(nOf('on'))} no on-grid de ${fmt(cB.acOn,1)} kW e ${fmt(nOf('zg'))} no zero grid.`}`;}
   // balanço de energia
   const NN=nomes(), rows=[['A',NN.A,NN.Ad,a],['B',NN.B,`on-grid ${ovS(oB)} + zero grid ${fmt(cB.acZ,1)} kW`,b]];
   $('flow').innerHTML=rows.map(([k,t,d,r])=>{
@@ -583,7 +588,7 @@ function render(){
     return `<div><div class="fr-h"><b class="bdg">${k}</b><h3>${t}</h3><span>${d}</span><strong>${fE(r.gen)}</strong><em>aproveitados · ${fmt(pc(r.gen),1)}%</em></div>
       <div class="track">${seg.map(([c,n,v])=>`<i class="${c}" style="width:${pc(v)}%" title="${n}: ${fmt(v)} kWh (${fmt(pc(v),1)}%)">${pc(v)>=9&&(c==='s-on'||c==='s-zg')?fmt(pc(v))+'%':''}</i>`).join('')}</div>
       <div class="fr-l">${seg.map(([c,n,v])=>`<span><i class="sw ${c}"></i>${n} <b>${fU(v)}</b></span>`).join('')}</div></div>`}).join('');
-  $('flS').textContent=`A barra inteira é a energia CC dos ${fmt(nMod)} módulos (${fmt(kwp,1)} kWp) no ano: ${fE(a.dc)}. Os dois cenários usam os mesmos módulos.`;
+  $('flS').textContent=igual?`A barra inteira é a energia CC dos ${fmt(nMod)} módulos (${fmt(kwp,1)} kWp) no ano: ${fE(a.dc)}. Os dois cenários têm os mesmos módulos.`:`Cada barra é a energia CC dos módulos do próprio cenário no ano: A ${fE(a.dc)} (${fmt(kwp,1)} kWp), B ${fE(b.dc)} (${fmt(kwpB,1)} kWp).`;
   $('flT').textContent='Para onde vai a energia dos módulos';
   // avisos
   const cap=P.info.map((x,i)=>x.capped?MES[i]:null).filter(Boolean), sur=b.sur+a.sur, w=[];
@@ -646,11 +651,11 @@ function drawMon(){
   $('mRows').innerHTML=d.map((v,i)=>{const w=Math.abs(v)/mx*sc;return `<div class="mrow"><span>${MES[i]}</span><div class="mtrack" style="--ax:${o}%"><div class="mbar" style="${v>=0?`left:${o}%;background:var(--zg)`:`right:${100-o}%;background:var(--neg)`};width:${w}%"></div></div><span class="v">${sgn(v)} kWh</span></div>`}).join('');
 }
 function drawSw(){
-  const s=$('sSw'),W=s.clientWidth,H=s.clientHeight; if(!W)return; const cA0=cfgA(), kzNow=kwpOf('zg');
+  const s=$('sSw'),W=s.clientWidth,H=s.clientHeight; if(!W)return; const kzNow=kwpOf('zg');
   const {sw,A}=last, ref=A.T[met==='kwh'?'gen':'val'], vals=sw.map(x=>x[met]).concat(ref);
   let lo=Math.min(...vals),hi=Math.max(...vals); const pad=Math.max((hi-lo)*.12,Math.abs(hi)*.02,1); lo-=pad; hi+=pad;
   const st=nice(hi-lo,4); lo=Math.floor(lo/st)*st; hi=Math.ceil(hi/st)*st;
-  const L=46,R=14,T=26,B=40, nmax=cA0.kwpOn||1, X=n=>L+n/nmax*(W-L-R), Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  const L=46,R=14,T=26,B=40, nmax=(kwpOf('on')+kwpOf('zg'))||1, X=n=>L+n/nmax*(W-L-R), Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
   const big=hi>=20000, u=v=>big?fmt(v/1000,0):fmt(v);
   let g=`<text x="${L-6}" y="12" text-anchor="start" style="font-size:12px">${met==='kwh'?(big?'MWh/ano':'kWh/ano'):(big?'R$ mil/ano':'R$/ano')}</text>`;
   ticks(lo,hi,st).forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${u(v)}</text>`});
@@ -683,7 +688,7 @@ const T=s=>String(s).replace(/[−–—]/g,'-').replace(/≈/g,'~').replace(/[�
 const PC={ink:'#15191e',mut:'#5a626c',line:'#d9dde2',panel:'#f3f4f6',sun:'#ffd23f',on:'#257de0',zg:'#00b894',clip:'#ec4647',clipL:'#f7b9b9',curt:'#f47230',curtL:'#fbd0b8',conv:'#c4cad1'};
 function relatorio(doc){
   const {A,B,sw,cB,p,P}=last, a=A.T, b=B.T, cA=cfgA(), W=210, M=14, CW=W-2*M;
-  const oA=ov(cA.kwpOn,cA.acOn), oB=ov(cB.kwpOn,cB.acOn), oZ=ov(cB.kwpZ,cB.acZ), nMod=nOf('on')+nOf('zg');
+  const oA=ov(cA.kwpOn,cA.acOn), oB=ov(cB.kwpOn,cB.acOn), oZ=ov(cB.kwpZ,cB.acZ), nMod=nOf('a'), kwpB=cB.kwpOn+cB.kwpZ;
   let y=0;
   const need=h=>{if(y+h>280){doc.addPage();y=18;}};
   const txt=(s,x,yy,o={})=>{doc.setFont('helvetica',o.b?'bold':'normal');doc.setFontSize(o.s||9);doc.setTextColor(o.c||PC.ink);doc.text(T(s),x,yy,o.a?{align:o.a}:undefined);};
@@ -714,7 +719,7 @@ function relatorio(doc){
    y=doc.lastAutoTable.finalY+7;}
   // balanço de energia
   h2('Para onde vai a energia dos módulos');
-  para(`A barra inteira é a energia CC dos ${fmt(nMod)} módulos (${fmt(cA.kwpOn,1)} kWp) no ano: ${fE(a.dc)}. Os dois cenários usam os mesmos módulos.`);
+  para($('flS').textContent);
   y+=5;
   const NP=nomes();for(const [k,t,d,r] of [['A',NP.A,NP.Ad,a],['B',NP.B,`on-grid ${ovS(oB)} + zero grid ${fmt(cB.acZ,1)} kW`,b]]){
     need(26);
@@ -769,10 +774,10 @@ function relatorio(doc){
     y=y0+h+10;}
   // varredura
   h2($('swT').textContent);
-  para('Mesmos módulos e mesmos inversores, mudando só quanto vai para o zero grid. Linha tracejada: A (só on-grid).');
+  para(`Módulos e inversores do B (${fmt(kwpB,1)} kWp), mudando só quanto vai para o zero grid. Linha tracejada: A (só on-grid).`);
   {const ref=a.gen, vals=sw.map(x=>x.kwh).concat(ref);let lo=Math.min(...vals),hi=Math.max(...vals);const pad=Math.max((hi-lo)*.12,Math.abs(hi)*.02,1);lo-=pad;hi+=pad;
     const st2=nice(hi-lo,4);lo=Math.floor(lo/st2)*st2;hi=Math.ceil(hi/st2)*st2;const big=hi>=20000;
-    need(70);const x0=M+12,w=CW-14,y0=y+5,h=52,K=cA.kwpOn||1,X=k=>x0+k/K*w,Y=v=>y0+h-(v-lo)/(hi-lo)*h;
+    need(70);const x0=M+12,w=CW-14,y0=y+5,h=52,K=kwpB||1,X=k=>x0+k/K*w,Y=v=>y0+h-(v-lo)/(hi-lo)*h;
     txt(big?'MWh/ano':'kWh/ano',x0-1.5,y0-2,{s:6.8,c:PC.mut,a:'right'});
     doc.setDrawColor(PC.line);doc.setLineWidth(.2);ticks(lo,hi,st2).forEach(v=>{doc.line(x0,Y(v),x0+w,Y(v));txt(big?fmt(v/1000):fmt(v),x0-1.5,Y(v)+1,{s:7,c:PC.mut,a:'right'});});
     const xs=nice(K,6);ticks(0,Math.floor(K/xs)*xs,xs).forEach(k=>txt(fmt(k,xs<1?1:0),X(k),y0+h+4,{s:7,c:PC.mut,a:'center'}));
@@ -796,9 +801,10 @@ function relatorio(doc){
   const invs=s=>S[s].inv.map(v=>fmt(v,1)+' kW').join(' + '), mods=s=>S[s].mod.map(([q,w])=>`${q} × ${fmt(w)} Wp`).join(' + ');
   const y1=y, hw=(CW-6)/2;
   const fL=tbl(['Sistemas',''],[
-    ['On-grid · inversores',invs('on')],['On-grid · módulos',mods('on')],['On-grid · total',`${fmt(cB.kwpOn,1)} kWp em ${fmt(cB.acOn,1)} kW · ${ovT(oB)}`],
-    ['Zero grid · inversores',invs('zg')],['Zero grid · módulos',mods('zg')],['Zero grid · total',`${fmt(cB.kwpZ,1)} kWp em ${fmt(cB.acZ,1)} kW · ${ovT(oZ)}`],
-    ['Cenário A (comparação)',`${fmt(nMod)} módulos (${fmt(cA.kwpOn,1)} kWp) em ${fmt(cA.acOn,1)} kW · ${ovT(oA)}`],['Potência CA máxima',`${fmt(S.acx)}% da nominal`]],{y:y1,w:hw,left0:1,cs:{0:{fontStyle:'bold',cellWidth:30}}});
+    ['A · inversores',invs('a')],['A · módulos',mods('a')],['A · total',`${fmt(nMod)} módulos · ${fmt(cA.kwpOn,1)} kWp em ${fmt(cA.acOn,1)} kW · ${ovT(oA)}`],
+    ['B · on-grid · inversores',invs('on')],['B · on-grid · módulos',mods('on')],['B · on-grid · total',`${fmt(cB.kwpOn,1)} kWp em ${fmt(cB.acOn,1)} kW · ${ovT(oB)}`],
+    ['B · zero grid · inversores',invs('zg')],['B · zero grid · módulos',mods('zg')],['B · zero grid · total',`${fmt(cB.kwpZ,1)} kWp em ${fmt(cB.acZ,1)} kW · ${ovT(oZ)}`],
+    ['Potência CA máxima',`${fmt(S.acx)}% da nominal`]],{y:y1,w:hw,left0:1,cs:{0:{fontStyle:'bold',cellWidth:30}}});
   const fR=tbl(['Carga, zero grid e economia',''],kv([
     ['Carga informada',S.lmode==='med'?'Média (consumo mensal)':'Detalhada (perfil hora a hora)'],['Perfil de uso',PRE[S.pre].n],
     S.lmode==='med'?['Consumo médio',`${fmt(cmAvg())} kWh/mês${S.cm12?' (12 meses informados)':''}`]:['Demanda de pico',`${fmt(Math.max(...p.load),1)} kW`],
@@ -873,10 +879,11 @@ function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;setTimeou
 $('bCopy').onclick=async()=>{
   const {A,B}=last,a=A.T,b=B.T,cA=cfgA(),cB=last.cB;
   const txt=[`Estudo de geração: overload × zero grid${S.titulo?' · '+S.titulo:''}`,
-  `On-grid: inversores ${S.on.inv.map(v=>fmt(v,1)+' kW').join(' + ')} · módulos ${S.on.mod.map(([q,w])=>q+' × '+fmt(w)+' Wp').join(' + ')} = ${fmt(kwpOf('on'),1)} kWp`,
-  `Zero grid: inversores ${S.zg.inv.map(v=>fmt(v,1)+' kW').join(' + ')} · módulos ${S.zg.mod.map(([q,w])=>q+' × '+fmt(w)+' Wp').join(' + ')} = ${fmt(kwpOf('zg'),1)} kWp`,
+  `A · só on-grid: inversores ${S.a.inv.map(v=>fmt(v,1)+' kW').join(' + ')} · módulos ${S.a.mod.map(([q,w])=>q+' × '+fmt(w)+' Wp').join(' + ')} = ${fmt(kwpOf('a'),1)} kWp`,
+  `B · on-grid: inversores ${S.on.inv.map(v=>fmt(v,1)+' kW').join(' + ')} · módulos ${S.on.mod.map(([q,w])=>q+' × '+fmt(w)+' Wp').join(' + ')} = ${fmt(kwpOf('on'),1)} kWp`,
+  `B · zero grid: inversores ${S.zg.inv.map(v=>fmt(v,1)+' kW').join(' + ')} · módulos ${S.zg.mod.map(([q,w])=>q+' × '+fmt(w)+' Wp').join(' + ')} = ${fmt(kwpOf('zg'),1)} kWp`,
   S.lmode==='med'?`Carga: consumo ${S.cm12?`mês a mês (${S.cmm.map(v=>fmt(v)).join(' · ')} kWh), média ${fmt(cmAvg())}`:`médio ${fmt(S.cm)}`} kWh/mês, perfil ${PRE[S.pre].n}`:`Carga: perfil ${PRE[S.pre].n}, pico ${fmt(Math.max(...S.load),1)} kW`,
-  `A (todos os módulos no on-grid): ${fmt(cA.acOn,1)} kW, overload ${fmt(ov(cA.kwpOn,cA.acOn))}% → ${fmt(a.gen)} kWh/ano (clipping ${fmt(a.clip)} kWh, ${fmt(a.clip/a.dc*100,1)}%)`,
+  `A: ${fmt(cA.acOn,1)} kW, overload ${fmt(ov(cA.kwpOn,cA.acOn))}% → ${fmt(a.gen)} kWh/ano (clipping ${fmt(a.clip)} kWh, ${fmt(a.clip/a.dc*100,1)}%)`,
   `B: on-grid ${fmt(cB.acOn,1)} kW (${fmt(ov(cB.kwpOn,cB.acOn))}%) + zero grid ${fmt(cB.acZ,1)} kW (${fmt(ov(cB.kwpZ,cB.acZ))}%) → ${fmt(b.gen)} kWh/ano (clipping ${fmt(b.clip)} kWh, limitação zero grid ${fmt(b.curt)} kWh)`,
   `Diferença B − A: ${sgn(b.gen-a.gen)} kWh/ano (${sgn((b.gen-a.gen)/a.gen*100,1)}%) · ${sgn(b.val-a.val)} R$/ano`,
   (b.val>a.val?`Payback simples do custo adicional (R$ ${fmt(S.cost)}): ${fmt(S.cost/(b.val-a.val),1)} anos`:'Cenário B não se paga com esses valores')].join('\n');

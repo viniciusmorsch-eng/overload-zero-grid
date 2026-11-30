@@ -3,8 +3,8 @@
 Calculadora web de **estudo de geração fotovoltaica** da Solturi (Vinicius Morsch, Analista Técnico).
 Compara duas formas de usar os mesmos módulos e o mesmo inversor on-grid:
 
-- **A · Só on-grid**: todos os módulos (os do bloco on-grid + os do bloco zero grid) ligados nos
-  inversores on-grid, normalmente com overload alto (ex.: 100%), o que gera clipping no verão.
+- **A · Só on-grid**: sistema próprio (inversores e módulos informados no bloco A), normalmente com
+  overload alto (ex.: 100%), o que gera clipping no verão.
 - **B · On-grid + zero grid**: o on-grid com overload menor (ex.: 30–50%) e o restante dos módulos
   num inversor **zero grid** (anti-injeção), que só gera o que a carga consome na hora.
 
@@ -81,11 +81,13 @@ mudança proposital no modelo alterar esse número, atualize o teste e diga isso
 
 - Estado em `S`, salvo no `localStorage` com a chave **`ovzg1`**, **só depois** de um cálculo
   concluído (`run()` → `render()` → `save()`). Abrir o site com `#reset` apaga o estado salvo.
-- Sistemas: `S.on` e `S.zg`, cada um `{inv:[kW,...], mod:[[quantidade, Wp], ...]}`, desenhados por
-  `drawSys()` com botões de adicionar/remover linha. Há migração do formato antigo
-  (`wp, n, nz, invA, invB, invZ...`) no carregamento — mantenha-a.
-- Cenários: `cfgA()` = todos os kWp no AC on-grid; `cfgB(kz)` = `kz` kWp no zero grid, o resto no
-  on-grid. A varredura (`sw`) varia `kz` de 0 ao total em 40 passos + o valor atual.
+- Sistemas: `S.a` (cenário A), `S.on` e `S.zg` (cenário B), cada um `{inv:[kW,...], mod:[[quantidade, Wp], ...]}`,
+  desenhados por `drawSys()` com botões de adicionar/remover linha. A e B são independentes (podem ter
+  quantidades de módulos e inversores diferentes). Migrações no carregamento — mantenha-as: formato antigo
+  (`wp, n, nz, invA, invB, invZ...`) e estado sem `S.a` (A vira a soma dos módulos do on-grid + zero grid,
+  nos inversores do on-grid, que era a regra antiga).
+- Cenários: `cfgA()` = sistema `S.a`; `cfgB(kz)` = `kz` kWp no zero grid, o resto dos kWp do B no
+  on-grid. A varredura (`sw`) varia `kz` de 0 ao total do B em 40 passos + o valor atual.
 - Carga: modo **Média** (consumo mensal kWh distribuído pelo perfil escolhido — grupo B, sem
   demanda; com `S.cm12` marcado usa os 12 consumos de `S.cmm` via `loadMonthly()` do modelo) ou **Detalhada** (24 valores em kW + sazonalidade mensal). Ver `carga()`.
 - Resultados: comparativo final lado a lado (`cmpData()`), barras de destino da energia, curva do
@@ -108,7 +110,7 @@ mudança proposital no modelo alterar esse número, atualize o teste e diga isso
 
 ## Testes
 
-`npm test` precisa terminar com "12 testes do modelo passaram" e "7 testes de interface passaram".
+`npm test` precisa terminar com "12 testes do modelo passaram" e "8 testes de interface passaram".
 Capturas (desktop e celular) e o PDF gerado ficam em `test-output/` (ignorado pelo git) — olhe as
 capturas quando mudar layout.
 
