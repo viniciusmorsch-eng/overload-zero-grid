@@ -1,7 +1,7 @@
 # Overload × Zero Grid — instruções para o Claude Code
 
 Calculadora web de **estudo de geração fotovoltaica** da Solturi (Vinicius Morsch, Analista Técnico).
-Compara duas formas de usar os mesmos módulos e o mesmo inversor on-grid:
+Compara duas configurações de sistema, cada uma com seus próprios módulos e inversores:
 
 - **A · Só on-grid**: sistema próprio (inversores e módulos informados no bloco A), normalmente com
   overload alto (ex.: 100%), o que gera clipping no verão.
