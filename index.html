@@ -8,74 +8,117 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: ferramenta de engenharia para estudo de geração FV
-   IDEA folha de cálculo de projeto solar: faixa amarela de sol, curvas de potência como num datasheet
-   PICTURE curvas de potência do dia (A × B) com o clipping hachurado e a carga por cima
-   COLOUR branco, tinta grafite, amarelo-sol na faixa, azul on-grid, verde-água zero grid, vermelho perdas
+   IDEA folha de projeto solar: faixa amarela de sol com a decisão, depois o balanço de energia de cada cenário
+   PICTURE barras do destino da energia (A × B) e curvas de potência do dia com clipping hachurado
+   COLOUR branco, grafite, amarelo-sol na faixa, azul on-grid, verde-água zero grid, vermelho clipping, laranja limitação
    TYPE Archivo 800 + Inter
-   LAYOUT faixa com resultado no topo; entradas à esquerda, gráficos à direita; no celular: resultado, gráfico, entradas */
+   LAYOUT faixa com 4 números; entradas em blocos à esquerda, resultados à direita; no celular: números, balanço, entradas, gráficos */
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#111316);--ink:light-dark(#15191e,#eef0f2);--mut:light-dark(#59616b,#a3aab2);
---line:light-dark(#e2e5e9,#2a2f36);--panel:light-dark(#f5f6f7,#191c21);--field:light-dark(#ffffff,#0d0f12);
---sun:light-dark(#ffd23f,#2e2608);--sunk:light-dark(#15191e,#ffe9a6);--sunl:light-dark(#e6b81d,#4a3d10);
+--bg:light-dark(#ffffff,#111316);--ink:light-dark(#15191e,#eef0f2);--mut:light-dark(#5a626c,#a3aab2);
+--line:light-dark(#e3e6ea,#2a2f36);--panel:light-dark(#f5f6f8,#1a1d22);--field:light-dark(#ffffff,#0d0f12);
+--conv:light-dark(#c4cad1,#4a515a);
+--sun:light-dark(#ffd23f,#2e2608);--sunk:light-dark(#15191e,#ffe9a6);--sunl:light-dark(#e3b51c,#4a3d10);
 --on:light-dark(#257de0,#338ced);--zg:light-dark(#00b894,#00a888);--clip:light-dark(#ec4647,#eb6263);--neg:light-dark(#f47230,#e76624)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
-.top{background:var(--sun);color:var(--sunk);padding:28px max(4vw,16px) 24px}
-.top h1{font-size:clamp(32px,4.4vw,48px);font-weight:800}
-#finding{font-size:clamp(17px,1.8vw,21px);max-width:62ch;margin:10px 0 20px;text-wrap:balance}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11.5em,1fr));gap:0;border-top:2px solid var(--sunk)}
-.kpi{padding:12px 16px 4px 0}
-.kpi+.kpi{border-left:1px solid var(--sunl);padding-left:16px}
-.kpi b{display:block;font:800 clamp(24px,2.6vw,32px)/1.1 Archivo,sans-serif;white-space:nowrap}
-.kpi span{font-size:14px}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+.top{background:var(--sun);color:var(--sunk);padding:26px max(4vw,16px) 22px}
+.top>*{max-width:1500px;margin-inline:auto}
+.top h1{font-size:clamp(30px,4vw,44px);font-weight:800}
+#finding{font-size:clamp(17px,1.7vw,20px);max-width:70ch;margin:8px auto 18px 0;text-wrap:pretty}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--sunk)}
+.kpi{padding:12px 18px 2px 0}
+.kpi+.kpi{border-left:1px solid var(--sunl);padding-left:18px}
+.kpi span{font-size:14px;display:block}
+.kpi b{display:block;font:800 clamp(26px,2.8vw,34px)/1.15 Archivo,sans-serif;white-space:nowrap}
 .kpi small{display:block;font-size:13px;opacity:.85}
-.wrap{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:28px;padding:24px max(4vw,16px) 48px;max-width:1500px;margin:0 auto;align-items:start}
-#inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:6px}
-.res{display:grid;gap:28px}
-details.sec{border-top:1px solid var(--line);padding:4px 0 10px}
-.m-med .only-det,.m-det .only-med{display:none}
-details.sec>summary{font:700 17px/1.3 Archivo,sans-serif;padding:12px 0;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
-details.sec>summary::after{content:"+";font-weight:400;color:var(--mut)}
+.wrap{display:grid;grid-template-columns:minmax(310px,390px) minmax(0,1fr);gap:36px;padding:28px max(4vw,16px) 56px;max-width:1500px;margin:0 auto;align-items:start}
+#inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding:0 8px 0 2px;scrollbar-width:thin}
+.ihead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding-bottom:12px}
+.ihead h2{font-size:20px}
+.ihead div{display:flex;gap:8px}
+.res{display:grid;gap:40px}
+details.sec{border-top:1px solid var(--line)}
+details.sec>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:14px 0;cursor:pointer;list-style:none}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::after{content:"+";grid-column:2;grid-row:1/span 2;font-size:22px;color:var(--mut);line-height:1}
 details.sec[open]>summary::after{content:"–"}
+.st{font:700 17px/1.3 Archivo,sans-serif}
+.ss{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.sec[open] .ss{display:none}
+.body{padding:0 0 18px}
+.m-med .only-det,.m-det .only-med{display:none}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .f{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 .f.full{grid-column:1/-1}
-input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:44px;width:100%}
+input,select{font:16px Inter,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:7px;padding:9px 10px;min-height:44px;width:100%}
+input:hover,select:hover{border-color:color-mix(in srgb,var(--mut) 55%,var(--line))}
 input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--on);outline-offset:2px}
-.u{position:relative}.u input{padding-right:3.4em}.u i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--mut);pointer-events:none}
-.derived{font-size:14px;background:var(--panel);border-radius:6px;padding:10px 12px;margin-top:10px;line-height:1.6}
-.derived b{color:var(--ink)}
+.u{position:relative}.u input{padding-right:3.6em}.u i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--mut);pointer-events:none}
+.scn{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:var(--panel)}
+.scn input,.scn select{background:var(--field)}
+.sh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-weight:600;margin-bottom:10px}
+.sub2{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;margin:12px 0 6px}
+.sub2:first-of-type{margin-top:0}
+.bdg{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--ink);color:var(--bg);font:800 14px Archivo,sans-serif;flex:none}
+.pill{margin-left:auto;font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.pill.hot{border-color:var(--clip);color:var(--clip)}
+.tot{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mut);margin-top:10px}
+.tot b{color:var(--ink)}
 .grid12{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .grid12 label{font-size:13px;color:var(--mut);display:grid;gap:2px}
 .grid12 input{padding:6px 4px;min-height:40px;text-align:right;font-size:15px}
-.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.lbl{font-size:14px;color:var(--mut);margin:14px 0 6px}
 .radio{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:6px 0;cursor:pointer}
 .radio input{width:20px;min-height:20px;margin-top:2px;flex:none}
-.btns{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0}
-button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.lc{margin-top:14px;padding:10px 12px;border-radius:10px;background:var(--panel)}
+.lc-h{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);gap:8px;flex-wrap:wrap}
+.lc-h b{color:var(--ink)}
+.lbars{display:flex;align-items:flex-end;gap:2px;height:64px;margin-top:8px}
+.lbars i{flex:1;background:var(--ink);opacity:.75;border-radius:2px 2px 0 0;min-height:1px}
+.lax{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:3px}
+button{font:600 15px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 button:hover{border-color:var(--mut)}
 button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.card h2{font-size:22px;margin-bottom:4px}
-.card .sub{color:var(--mut);font-size:15px;margin:0 0 12px}
-.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:10px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.card h2{font-size:clamp(20px,2vw,24px);margin-bottom:6px;text-wrap:balance}
+.card .sub{color:var(--mut);font-size:15px;margin:0 0 14px;max-width:80ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .seg button{border:0;border-radius:0;background:transparent;min-height:40px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut)}
-.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.pair h3{font-size:16px;margin:0 0 4px}
+.sw{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.s-on{background:var(--on)}.s-zg{background:var(--zg)}.s-conv{background:var(--conv)}
+.s-clip{background:repeating-linear-gradient(45deg,var(--clip) 0 2px,color-mix(in srgb,var(--clip) 14%,transparent) 2px 6px)}
+.s-curt{background:repeating-linear-gradient(-45deg,var(--neg) 0 2px,color-mix(in srgb,var(--neg) 14%,transparent) 2px 6px)}
+.s-load{height:2px;background:var(--ink);vertical-align:3px}
+.flow{display:grid;gap:22px}
+.fr-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}
+.fr-h .bdg{align-self:center}
+.fr-h h3{font-size:17px}
+.fr-h span{color:var(--mut);font-size:14px}
+.fr-h strong{margin-left:auto;font:800 22px Archivo,sans-serif;white-space:nowrap}
+.fr-h em{font-style:normal;color:var(--mut);font-size:14px;white-space:nowrap}
+.track{display:flex;height:34px;border-radius:6px;overflow:hidden;background:var(--panel)}
+.track i{display:flex;align-items:center;justify-content:center;font:600 13px Inter,sans-serif;color:#fff;font-style:normal;white-space:nowrap;overflow:hidden}
+.track i+i{border-left:2px solid var(--bg)}
+.fr-l{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:8px}
+.fr-l b{color:var(--ink);font-weight:600}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.pair h3{font-size:16px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .fig{position:relative;min-height:300px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
 svg text{font:13px Inter,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
-.readout{font-size:14px;color:var(--mut);min-height:2.6em;margin-top:6px}
+.readout{font-size:14px;color:var(--mut);min-height:2.6em;margin-top:8px}
 .readout b{color:var(--ink);font-weight:600}
+.duo{display:grid;gap:40px}
+@media(min-width:1280px){.duo{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}}
 .mrow{display:grid;grid-template-columns:3em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px;padding:3px 0}
 .mtrack{position:relative;height:18px}
-.mtrack::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--mut)}
+.mtrack::before{content:"";position:absolute;left:var(--ax,50%);top:-3px;bottom:-3px;border-left:1px solid var(--mut)}
 .mbar{position:absolute;top:2px;height:14px;border-radius:2px}
 .mrow .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
@@ -83,15 +126,17 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 th{font-weight:600;color:var(--mut);vertical-align:bottom;white-space:normal;min-width:5.5em}
+thead tr:first-child th{color:var(--ink);border-bottom:2px solid var(--ink);text-align:center}
+thead tr:first-child th:first-child{border-bottom:0}
 tfoot td{font-weight:600;border-top:2px solid var(--ink)}
-.warn{background:light-dark(#fff3d1,#33290a);border-radius:6px;padding:10px 12px;font-size:14px;margin:0}
+.warn{background:light-dark(#fff3d1,#33290a);border-radius:8px;padding:10px 12px;font-size:14px;margin:0 0 12px}
 .notes{font-size:15px;color:var(--mut);max-width:80ch}
 .notes summary{font:700 17px Archivo,sans-serif;color:var(--ink);cursor:pointer;padding:8px 0}
 .notes li{margin:6px 0}
-#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:7px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
-@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}#inputs{position:static;max-height:none;overflow:visible;order:2}.res{display:contents}#cDay{order:1}#cMon{order:3}#cSw{order:4}#cTab{order:5}#cNotes{order:6}}
-@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}.grid12{grid-template-columns:repeat(4,minmax(0,1fr))}.kpi+.kpi{border-left:0;padding-left:0}.kpi{border-bottom:1px solid var(--sunl)}table{font-size:13px}th,td{padding:6px 5px}.mrow{grid-template-columns:2.6em minmax(0,1fr) 6.8em}}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi,.kpi+.kpi{border-left:0;padding-left:0;border-bottom:1px solid var(--sunl);padding-bottom:10px}.kpi:nth-child(even){padding-left:16px;border-left:1px solid var(--sunl)}.wrap{grid-template-columns:minmax(0,1fr)}#inputs{position:static;max-height:none;overflow:visible;order:2;padding:0}.res,.duo{display:contents}#cFlow{order:1}#cDay{order:3}#cMon{order:4}#cSw{order:5}#cTab{order:6}#cNotes{order:7}}
+@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}.grid12{grid-template-columns:repeat(4,minmax(0,1fr))}table{font-size:13px}th,td{padding:6px 5px}.mrow{grid-template-columns:2.6em minmax(0,1fr) 6.8em}.fr-h strong{margin-left:0;width:100%}}
 </style>
 </head>
 <body>
@@ -103,21 +148,27 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink)}
   <h1>Overload × zero grid</h1>
   <p id="finding">Calculando…</p>
   <div class="kpis">
-    <div class="kpi"><span>A · só on-grid com overload</span><b id="kA">–</b><small id="kA2"></small></div>
-    <div class="kpi"><span>B · on-grid + zero grid</span><b id="kB">–</b><small id="kB2"></small></div>
-    <div class="kpi"><span>Diferença B − A</span><b id="kD">–</b><small id="kD2"></small></div>
-    <div class="kpi"><span>Valor anual B − A</span><b id="kV">–</b><small id="kV2"></small></div>
+    <div class="kpi"><span>Ganho com zero grid</span><b id="kD">–</b><small id="kD2"></small></div>
+    <div class="kpi"><span>Valor a mais por ano</span><b id="kV">–</b><small id="kV2"></small></div>
+    <div class="kpi"><span>Payback do custo adicional</span><b id="kP">–</b><small id="kP2"></small></div>
+    <div class="kpi"><span>Melhor divisão</span><b id="kM">–</b><small id="kM2"></small></div>
   </div>
 </header>
 
 <div class="wrap">
   <aside id="inputs" aria-label="Dados de entrada">
+    <div class="ihead"><h2>Dados do estudo</h2><div><button class="pri" id="bCopy" type="button">Copiar resumo</button><button id="bReset" type="button">Restaurar exemplo</button></div></div>
     <div id="secs"></div>
-    <div class="btns"><button class="pri" id="bCopy" type="button">Copiar resumo</button><button id="bReset" type="button">Restaurar exemplo</button></div>
-    <p class="hint">Exemplo carregado: irradiação e temperatura aproximadas de Jaraguá do Sul (SC), tarifas e custo ilustrativos. Substitua pelos dados do projeto (SunData/CRESESB ou Atlas Solar). Os campos de 12 meses aceitam colar uma linha de valores de uma planilha.</p>
+    <p class="hint" style="padding-bottom:16px">Exemplo carregado: irradiação e temperatura aproximadas de Jaraguá do Sul (SC), tarifas e custo ilustrativos. Substitua pelos dados do projeto (SunData/CRESESB ou Atlas Solar). Os campos de 12 meses e de 24 horas aceitam colar uma linha de valores de uma planilha.</p>
   </aside>
 
   <main class="res">
+    <section class="card" id="cFlow">
+      <h2 id="flT">Para onde vai a energia dos módulos</h2>
+      <p class="sub" id="flS"></p>
+      <div class="flow" id="flow"></div>
+    </section>
+
     <section class="card" id="cDay">
       <h2>Potência ao longo do dia</h2>
       <p class="sub" id="daySub"></p>
@@ -125,31 +176,32 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink)}
         <select id="dMonth" aria-label="Mês do gráfico" style="width:auto"></select>
         <div class="seg" role="group" aria-label="Tipo de dia"><button type="button" data-mode="clear" aria-pressed="true">Dia de céu limpo</button><button type="button" data-mode="avg" aria-pressed="false">Dia médio</button></div>
       </div>
-      <div class="legend"><span><i style="background:var(--on)"></i>On-grid entregue</span><span><i style="background:var(--zg)"></i>Zero grid aproveitado</span><span><i style="background:repeating-linear-gradient(45deg,var(--clip) 0 2px,transparent 2px 6px)"></i>Perdida (clipping + limitação do zero grid)</span><span><i style="height:2px;background:var(--ink)"></i>Carga (dia útil)</span></div>
-      <div class="pair" style="margin-top:10px">
-        <div><h3 id="tA">A</h3><div class="fig"><svg id="sA" role="img" aria-label="Curva de potência do cenário A"></svg></div></div>
-        <div><h3 id="tB">B</h3><div class="fig"><svg id="sB" role="img" aria-label="Curva de potência do cenário B"></svg></div></div>
+      <div class="legend"><span><i class="sw s-on"></i>On-grid entregue</span><span><i class="sw s-zg"></i>Zero grid aproveitado</span><span><i class="sw s-clip"></i>Perdida (clipping + zero grid sem carga)</span><span><i class="sw s-load"></i>Carga em dia útil</span></div>
+      <div class="pair" style="margin-top:12px">
+        <div><h3><b class="bdg">A</b><span id="tA"></span></h3><div class="fig"><svg id="sA" role="img" aria-label="Curva de potência do cenário A"></svg></div></div>
+        <div><h3><b class="bdg">B</b><span id="tB"></span></h3><div class="fig"><svg id="sB" role="img" aria-label="Curva de potência do cenário B"></svg></div></div>
       </div>
       <div class="readout" id="dRead"></div>
     </section>
 
-    <section class="card" id="cMon">
-      <h2 id="monT">Ganho mensal do zero grid</h2>
-      <p class="sub">Energia aproveitada no cenário B menos a do cenário A, por mês (kWh).</p>
-      <div id="mRows"></div>
-    </section>
-
-    <section class="card" id="cSw">
-      <h2 id="swT">Quantos módulos mover para o zero grid</h2>
-      <p class="sub">Mesmo total de módulos e mesmos inversores do cenário B; varia só a divisão entre on-grid e zero grid. A linha tracejada é o cenário A.</p>
-      <div class="bar"><div class="seg" role="group" aria-label="Métrica"><button type="button" data-met="kwh" aria-pressed="true">Energia (kWh/ano)</button><button type="button" data-met="brl" aria-pressed="false">Valor (R$/ano)</button></div></div>
-      <div class="fig" style="min-height:280px"><svg id="sSw" role="img" aria-label="Energia aproveitada em função dos módulos no zero grid"></svg></div>
-      <div class="readout" id="swRead"></div>
-    </section>
+    <div class="duo">
+      <section class="card" id="cMon">
+        <h2 id="monT">Ganho mês a mês</h2>
+        <p class="sub">Energia aproveitada no B menos a do A (kWh).</p>
+        <div id="mRows"></div>
+      </section>
+      <section class="card" id="cSw">
+        <h2 id="swT">Quantos módulos mover para o zero grid</h2>
+        <p class="sub">Mesmo total de módulos e mesmos inversores do B, mudando só a divisão. A linha tracejada é o cenário A.</p>
+        <div class="bar"><div class="seg" role="group" aria-label="Métrica"><button type="button" data-met="kwh" aria-pressed="true">Energia</button><button type="button" data-met="brl" aria-pressed="false">Valor em R$</button></div></div>
+        <div class="fig" style="min-height:280px"><svg id="sSw" role="img" aria-label="Energia aproveitada em função dos módulos no zero grid"></svg></div>
+        <div class="readout" id="swRead"></div>
+      </section>
+    </div>
 
     <section class="card" id="cTab">
       <h2>Balanço mensal</h2>
-      <p class="sub">Energia em kWh. “Perdida” soma clipping dos inversores e a geração que o zero grid deixou de produzir por falta de carga.</p>
+      <p class="sub">Energia em kWh. “Sem carga” é o que o zero grid deixaria de gerar por falta de consumo naquele instante.</p>
       <p class="warn" id="warn" hidden></p>
       <div class="scroll"><table id="tbl"></table></div>
     </section>
@@ -322,46 +374,45 @@ DEF.load=PRE.ind1.s.map(x=>+(x*DEF.pk).toFixed(1));
 
 const F=(id,l,u,cls)=>`<label class="f${cls?' '+cls:''}" for="${id}">${l}<span class="u"><input id="${id}" inputmode="decimal" autocomplete="off"><i>${u||''}</i></span></label>`;
 const G12=(k,step)=>`<div class="grid12" data-g="${k}">${MES.map((m,i)=>`<label>${m}<input id="${k}${i}" inputmode="decimal" data-g="${k}" data-i="${i}" autocomplete="off"></label>`).join('')}</div>`;
-document.getElementById('secs').innerHTML=`
-<details class="sec" open><summary>Sistema</summary>
+const SEC=(id,title,body,open)=>`<details class="sec"${open?' open':''} id="${id}"><summary><span class="st">${title}</span><span class="ss" id="ss-${id}"></span></summary><div class="body">${body}</div></details>`;
+document.getElementById('secs').innerHTML=
+SEC('sis','Sistema',`
 <div class="g2">${F('wp','Potência do módulo','Wp')}${F('n','Total de módulos','un')}</div>
-<p class="hint" style="margin-top:14px;color:var(--ink);font-weight:600">Cenário A · tudo no on-grid</p>
-<div class="g2">${F('invA','Inversor on-grid','kW')}${F('qA','Quantidade','un')}</div>
-<p class="hint" style="margin-top:14px;color:var(--ink);font-weight:600">Cenário B · on-grid + zero grid</p>
-<div class="g2">${F('invB','Inversor on-grid','kW')}${F('qB','Quantidade','un')}${F('invZ','Inversor zero grid','kW')}${F('qZ','Quantidade','un')}${F('nz','Módulos no zero grid','un')}${F('acx','Potência CA máxima','% nom.')}</div>
-<div class="derived" id="der"></div></details>
-<details class="sec" open id="carga"><summary>Carga da unidade</summary>
+<div class="tot"><span>Potência instalada</span><b id="pT"></b></div>
+<div class="scn"><div class="sh"><b class="bdg">A</b>Tudo no on-grid<span class="pill" id="pA"></span></div>
+<div class="g2">${F('invA','Inversor on-grid','kW')}${F('qA','Quantidade','un')}</div></div>
+<div class="scn"><div class="sh"><b class="bdg">B</b>On-grid + zero grid</div>
+<div class="sub2">On-grid<span class="pill" id="pB"></span></div>
+<div class="g2">${F('invB','Inversor','kW')}${F('qB','Quantidade','un')}</div>
+<div class="sub2">Zero grid<span class="pill" id="pZ"></span></div>
+<div class="g2">${F('invZ','Inversor','kW')}${F('qZ','Quantidade','un')}${F('nz','Módulos no zero grid','un','full')}</div></div>`,true)+
+SEC('carga','Carga da unidade',`
 <label class="f full" for="lmode">Como informar a carga<select id="lmode"><option value="med">Média · só o consumo mensal (grupo B)</option><option value="det">Detalhada · demanda e perfil hora a hora</option></select></label>
-<div class="g2" style="margin-top:10px"><label class="f full" for="pre">Perfil de uso<select id="pre">${Object.entries(PRE).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></label>${F('cm','Consumo médio mensal','kWh/mês','full only-med')}${F('pk','Demanda de pico','kW','only-det')}${F('wd','Dias úteis por mês','dias')}${F('wePct','Fim de semana e feriado','% útil','full')}</div>
-<div class="derived only-med" id="lder"></div>
-<p class="hint only-med">A curva hora a hora vem do perfil de uso escolhido, ajustada para somar o consumo informado. Sem sazonalidade: todos os meses com o mesmo consumo.</p>
+<div class="g2" style="margin-top:10px"><label class="f full" for="pre">Perfil de uso<select id="pre">${Object.entries(PRE).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></label>${F('cm','Consumo médio mensal','kWh/mês','full only-med')}${F('pk','Demanda de pico','kW','full only-det')}${F('wd','Dias úteis/mês','dias')}${F('wePct','Fim de semana','% útil')}</div>
+<div class="lc"><div class="lc-h"><span>Curva em dia útil</span><span id="lcI"></span></div><div class="lbars" id="lbars"></div><div class="lax"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div></div>
+<p class="hint only-med">A curva vem do perfil de uso escolhido, ajustada para somar o consumo informado. Todos os meses com o mesmo consumo.</p>
 <div class="only-det">
-<p class="hint">Carga média por hora em dia útil (kW). Editar um valor muda o perfil para personalizado.</p>
-<div class="grid12" id="hours" style="grid-template-columns:repeat(6,minmax(0,1fr));margin-top:6px">${Array.from({length:24},(_,h)=>`<label>${h}h<input id="h${h}" inputmode="decimal" data-h="${h}" autocomplete="off"></label>`).join('')}</div>
-<details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Sazonalidade da carga (multiplicador por mês)</summary>${G12('sz')}</details>
-</div>
-</details>
-<details class="sec" open><summary>Zero grid</summary>
+<p class="lbl">Carga por hora em dia útil (kW) · editar muda o perfil para personalizado</p>
+<div class="grid12" id="hours">${Array.from({length:24},(_,h)=>`<label>${h}h<input id="h${h}" inputmode="decimal" data-h="${h}" autocomplete="off"></label>`).join('')}</div>
+<details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Sazonalidade da carga (multiplicador por mês)</summary>${G12('sz')}</details>
+</div>`,true)+
+SEC('zgs','Zero grid',`
 <label class="radio"><input type="radio" name="prio" value="zg" id="prZ">Zero grid atende a carga primeiro (TC no circuito da carga); o on-grid injeta o resto</label>
 <label class="radio"><input type="radio" name="prio" value="on" id="prO">On-grid atende primeiro; o zero grid cobre só o que faltar (TC no ponto de conexão)</label>
-<div class="g2" style="margin-top:6px">${F('margin','Margem anti-injeção','% carga','full')}</div>
-</details>
-<details class="sec"><summary>Local e irradiação</summary>
+<div class="g2" style="margin-top:6px">${F('margin','Margem anti-injeção','% carga','full')}</div>`)+
+SEC('loc','Local e irradiação',`
 <div class="g2">${F('lat','Latitude','°')}${F('lon','Longitude','°')}${F('tz','Fuso (UTC)','h')}${F('tilt','Inclinação','°')}${F('az','Azimute (0 = Norte, 90 = Leste)','°','full')}</div>
-<p class="hint">Segunda orientação opcional (ex.: telhado leste-oeste).</p>
-<div class="g2" style="margin-top:6px">${F('fB','Módulos na orientação 2','%')}${F('tiltB','Inclinação 2','°')}${F('azB','Azimute 2','°','full')}</div>
-<label class="f full" for="dtype" style="margin-top:12px">Irradiação informada (kWh/m²·dia)<select id="dtype"><option value="ghi">Plano horizontal (GHI)</option><option value="poa">Plano dos módulos (orientação 1)</option></select></label>
-${G12('hsp')}
-<p class="hint" style="margin-top:12px">Temperatura ambiente média diurna (°C)</p>${G12('temp')}
-</details>
-<details class="sec"><summary>Perdas e modelo</summary>
-<div class="g2">${F('lossDC','Perdas CC (sujeira, cabos, mismatch)','%','full')}${F('eta','Eficiência do inversor','%')}${F('lossAC','Perdas CA','%')}${F('gam','Coef. temp. Pmax','%/°C')}${F('noct','NOCT','°C')}${F('alb','Albedo','')}${F('mI','Intermitência de nuvens','%')}
-<label class="f full" for="nu">Variabilidade entre dias<select id="nu"><option value="8">Baixa (clima estável)</option><option value="4">Média</option><option value="2.2">Alta (litoral / serra)</option></select></label></div>
-</details>
-<details class="sec"><summary>Economia</summary>
+<p class="lbl">Segunda orientação, opcional (ex.: telhado leste-oeste)</p>
+<div class="g2">${F('fB','Módulos nela','%')}${F('tiltB','Inclinação','°')}${F('azB','Azimute','°','full')}</div>
+<label class="f full" for="dtype" style="margin-top:14px">Irradiação informada (kWh/m²·dia)<select id="dtype"><option value="ghi">Plano horizontal (GHI)</option><option value="poa">Plano dos módulos (orientação 1)</option></select></label>
+<div style="margin-top:8px">${G12('hsp')}</div>
+<p class="lbl">Temperatura ambiente média diurna (°C)</p>${G12('temp')}`)+
+SEC('per','Perdas e modelo',`
+<div class="g2">${F('lossDC','Perdas CC (sujeira, cabos, mismatch)','%','full')}${F('eta','Eficiência do inversor','%')}${F('lossAC','Perdas CA','%')}${F('acx','Potência CA máxima','% nom.')}${F('gam','Coef. temp. Pmax','%/°C')}${F('noct','NOCT','°C')}${F('alb','Albedo','')}${F('mI','Intermitência de nuvens','%','full')}
+<label class="f full" for="nu">Variabilidade entre dias<select id="nu"><option value="8">Baixa (clima estável)</option><option value="4">Média</option><option value="2.2">Alta (litoral / serra)</option></select></label></div>`)+
+SEC('eco','Economia',`
 <div class="g2">${F('va','Autoconsumo','R$/kWh')}${F('vi','Crédito injetado','R$/kWh')}${F('cost','Custo adicional do B','R$','full')}
-<label class="radio full" style="grid-column:1/-1"><input type="checkbox" id="limit">Créditos só valem até o consumo da própria unidade (sem autoconsumo remoto)</label></div>
-</details>`;
+<label class="radio full" style="grid-column:1/-1"><input type="checkbox" id="limit">Créditos só valem até o consumo da própria unidade (sem autoconsumo remoto)</label></div>`);
 
 const $=id=>document.getElementById(id);
 const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:NaN};
@@ -419,28 +470,52 @@ function run(){
   render(); save();
 }
 function render(){
-  const {P,A,B,sw,cB}=last, a=A.T, b=B.T, cA=cfgA();
-  const oA=ov(cA.kwpOn,cA.acOn), oB=ov(cB.kwpOn,cB.acOn), oZ=ov(cB.kwpZ,cB.acZ), nz=Math.min(S.n,Math.max(0,Math.round(S.nz)));
-  $('der').innerHTML=`Total: <b>${fmt(S.n*S.wp/1000,1)} kWp</b><br>A: ${fmt(cA.kwpOn,1)} kWp em ${fmt(cA.acOn,1)} kW · <b>overload ${fmt(oA)}%</b><br>B on-grid: ${fmt(cB.kwpOn,1)} kWp em ${fmt(cB.acOn,1)} kW · <b>overload ${fmt(oB)}%</b><br>B zero grid: ${fmt(cB.kwpZ,1)} kWp em ${fmt(cB.acZ,1)} kW · <b>overload ${fmt(oZ)}%</b>`;
-  if(S.lmode==='med'){const L=last.p.load;$('lder').innerHTML=`Pico estimado: <b>${fmt(Math.max(...L),1)} kW</b> · consumo anual <b>${fmt(a.cons)} kWh</b>`;}
-  const dE=b.gen-a.gen, dV=b.val-a.val, pb=S.cost/dV;
-  const best=sw.reduce((m,x)=>x[met]>m[met]?x:m,sw[0]);
-  $('kA').textContent=fE(a.gen); $('kA2').textContent=`clipping ${fmt(a.clip/a.dc*100,1)}% da geração CC · ${fmt(a.gen/(S.n*S.wp/1000))} kWh/kWp`;
-  $('kB').textContent=fE(b.gen); $('kB2').textContent=`perdas ${fmt((b.clip+b.curt)/b.dc*100,1)}% (clipping ${fmt(b.clip/b.dc*100,1)}% · zero grid ${fmt(b.curt/b.dc*100,1)}%)`;
-  $('kD').textContent=sgn(dE)+' kWh'; $('kD2').textContent=`${sgn(dE/a.gen*100,1)}% de energia por ano`;
-  $('kV').textContent=(dV<0?'−':'+')+'R$ '+fmt(Math.abs(dV)); $('kV2').textContent=dV>0?`payback simples ${fmt(pb,1)} anos sobre R$ ${fmt(S.cost)}`:'o cenário B não se paga com esses valores';
-  const bt=best.nz===0?'sem zero grid':`${best.nz} módulos (${fmt(best.nz*S.wp/1000,1)} kWp) no zero grid`;
+  const {P,A,B,sw,cB,p}=last, a=A.T, b=B.T, cA=cfgA();
+  const kwp=S.n*S.wp/1000, oA=ov(cA.kwpOn,cA.acOn), oB=ov(cB.kwpOn,cB.acOn), oZ=ov(cB.kwpZ,cB.acZ), nz=Math.min(S.n,Math.max(0,Math.round(S.nz)));
+  const pill=(id,o,txt)=>{const e=$(id);e.textContent=txt;e.classList.toggle('hot',o>100)};
+  $('pT').textContent=`${fmt(kwp,1)} kWp`;
+  pill('pA',oA,`${fmt(cA.kwpOn,1)} kWp · overload ${fmt(oA)}%`);
+  pill('pB',oB,`${fmt(cB.kwpOn,1)} kWp · overload ${fmt(oB)}%`);
+  pill('pZ',oZ,`${fmt(cB.kwpZ,1)} kWp · overload ${fmt(oZ)}%`);
+  // curva de carga
+  const L=p.load, Lm=Math.max(...L,0), hp=L.indexOf(Lm);
+  $('lbars').innerHTML=L.map((v,h)=>`<i style="height:${Lm>0?v/Lm*100:0}%" title="${h}h · ${fmt(v,1)} kW"></i>`).join('');
+  $('lcI').innerHTML=`pico <b>${fmt(Lm,1)} kW</b> às ${hp}h · <b>${fmt(a.cons/12)} kWh</b>/mês`;
+  // resumos das seções fechadas
+  const avg=S.hsp.reduce((s,v)=>s+v,0)/12;
+  $('ss-sis').textContent=`${fmt(kwp,1)} kWp · A ${fmt(oA)}% · B ${fmt(oB)}% + ${fmt(cB.kwpZ,1)} kWp zero grid`;
+  $('ss-carga').textContent=S.lmode==='med'?`${fmt(S.cm)} kWh/mês · ${PRE[S.pre].n}`:`${PRE[S.pre].n} · pico ${fmt(Lm,1)} kW`;
+  $('ss-zgs').textContent=`${S.prio==='on'?'On-grid atende primeiro':'Zero grid atende primeiro'} · margem ${fmt(S.margin,1)}%`;
+  $('ss-loc').textContent=`${fmt(S.lat,2)}°, ${fmt(S.lon,2)}° · ${fmt(S.tilt)}° · ${fmt(avg,2)} kWh/m²·dia`;
+  $('ss-per').textContent=`CC ${fmt(S.lossDC,1)}% · inversor ${fmt(S.eta,1)}% · nuvens ${fmt(S.mI)}%`;
+  $('ss-eco').textContent=`R$ ${fmt(S.va,2)} / ${fmt(S.vi,2)} por kWh · custo B R$ ${fmt(S.cost)}`;
+  // números do topo
+  const dE=b.gen-a.gen, dV=b.val-a.val, pb=S.cost/dV, bestE=sw.reduce((m,x)=>x.kwh>m.kwh?x:m,sw[0]);
+  $('kD').textContent=sgn(dE)+' kWh'; $('kD2').textContent=`${sgn(dE/a.gen*100,1)}% por ano em relação ao A`;
+  $('kV').textContent=(dV<0?'−':'+')+'R$ '+fmt(Math.abs(dV)); $('kV2').textContent='autoconsumo + créditos';
+  $('kP').textContent=dV>0?`${fmt(pb,1)} anos`:'não se paga'; $('kP2').textContent=`sobre R$ ${fmt(S.cost)} a mais no B`;
+  $('kM').textContent=bestE.nz===0?'sem zero grid':`${bestE.nz} módulos`; $('kM2').textContent=bestE.nz===0?'mover módulos não compensa':`${fmt(bestE.nz*S.wp/1000,1)} kWp no zero grid · ${sgn(bestE.kwh-a.gen)} kWh`;
   $('finding').textContent=dE>=0
-    ? `Com ${nz} módulos no zero grid, o cenário B aproveita ${fmt(dE)} kWh/ano a mais (${sgn(dE/a.gen*100,1)}%) que o overload de ${fmt(oA)}% em um só inversor. Na varredura, o melhor resultado é com ${bt}.`
-    : `O overload de ${fmt(oA)}% aproveita ${fmt(-dE)} kWh/ano a mais que a divisão com ${nz} módulos no zero grid: a carga não absorve o zero grid. Na varredura, o melhor resultado é com ${bt}.`;
-  const cap=P.info.map((x,i)=>x.capped?MES[i]:null).filter(Boolean), sur=b.sur+a.sur;
-  const w=[];
+    ? `Com ${nz} módulos (${fmt(cB.kwpZ,1)} kWp) em zero grid, o sistema aproveita ${fmt(dE)} kWh a mais por ano do que com overload de ${fmt(oA)}% em um só inversor.`
+    : `O overload de ${fmt(oA)}% aproveita ${fmt(-dE)} kWh/ano a mais: a carga não absorve o que o zero grid geraria.`;
+  // balanço de energia
+  const rows=[['A','Tudo no on-grid',`${fmt(cA.acOn,1)} kW · overload ${fmt(oA)}%`,a],['B','On-grid + zero grid',`${fmt(cB.acOn,1)} kW (${fmt(oB)}%) + ${fmt(cB.acZ,1)} kW zero grid`,b]];
+  $('flow').innerHTML=rows.map(([k,t,d,r])=>{
+    const conv=Math.max(0,r.dc-r.gen-r.clip-r.curt), seg=[['s-on','Entregue pelo on-grid',r.gen-r.zg],['s-zg','Aproveitado pelo zero grid',r.zg],['s-conv','Conversão (inversor e cabos CA)',conv],['s-clip','Clipping',r.clip],['s-curt','Zero grid sem carga',r.curt]].filter(s=>s[2]>.5);
+    const pc=v=>r.dc>0?v/r.dc*100:0, fU=v=>r.dc>=10000?fmt(v/1000,1)+' MWh':fmt(v)+' kWh';
+    return `<div><div class="fr-h"><b class="bdg">${k}</b><h3>${t}</h3><span>${d}</span><strong>${fE(r.gen)}</strong><em>aproveitados · ${fmt(pc(r.gen),1)}%</em></div>
+      <div class="track">${seg.map(([c,n,v])=>`<i class="${c}" style="width:${pc(v)}%" title="${n}: ${fmt(v)} kWh (${fmt(pc(v),1)}%)">${pc(v)>=9&&(c==='s-on'||c==='s-zg')?fmt(pc(v))+'%':''}</i>`).join('')}</div>
+      <div class="fr-l">${seg.map(([c,n,v])=>`<span><i class="sw ${c}"></i>${n} <b>${fU(v)}</b></span>`).join('')}</div></div>`}).join('');
+  $('flS').textContent=`A barra inteira é a energia CC dos ${S.n} módulos no ano: ${fE(a.dc)}. Os dois cenários usam os mesmos módulos.`;
+  const dl=a.clip-b.clip-b.curt; $('flT').textContent=dl>0?`O B deixa de perder ${fE(dl)} por ano em relação ao A`:`O zero grid perde mais por falta de carga do que o A perde em clipping`;
+  // avisos
+  const cap=P.info.map((x,i)=>x.capped?MES[i]:null).filter(Boolean), sur=b.sur+a.sur, w=[];
   if(cap.length)w.push(`Irradiação acima do céu limpo calculado em ${cap.join(', ')}: confira os valores, a latitude e o tipo de dado.`);
   if(oA>100)w.push(`Overload do cenário A acima de 100%: confira o limite de entrada CC do fabricante do inversor.`);
   if(S.limit&&sur>0)w.push(`Há créditos excedentes que não foram valorados (${fmt(a.sur)} kWh no A, ${fmt(b.sur)} kWh no B).`);
   $('warn').hidden=!w.length; $('warn').textContent=w.join(' ');
-  $('tA').textContent=`A · overload ${fmt(oA)}%`; $('tB').textContent=`B · ${fmt(oB)}% on-grid + ${fmt(cB.kwpZ,1)} kWp zero grid`;
-  $('monT').textContent=dE>=0?'O ganho do zero grid se concentra nos meses de mais sol':'Onde o zero grid perde para o overload';
+  $('tA').textContent=`Overload ${fmt(oA)}%`; $('tB').textContent=`On-grid ${fmt(oB)}% + ${fmt(cB.kwpZ,1)} kWp zero grid`;
+  $('monT').textContent=dE>=0?'O ganho se concentra nos meses de mais sol':'Onde o zero grid perde para o overload';
   drawDay(); drawMon(); drawSw(); drawTab();
 }
 const nice=(mx,n)=>{const r=Math.abs(mx/n);if(!isFinite(r)||r<=0)return 1;const p=10**Math.floor(Math.log10(r));return [1,2,2.5,5,10].find(v=>v*p>=r)*p};
@@ -490,26 +565,26 @@ function readDay(i){
   $('dRead').innerHTML=`<b>${t}</b> · carga ${fmt(dA.load[i],1)} kW · A: on-grid <b>${fmt(dA.on[i],1)} kW</b>, perdida ${fmt(dA.loss[i],1)} kW · B: on-grid <b>${fmt(dB.on[i],1)} kW</b> + zero grid <b>${fmt(dB.zu[i],1)} kW</b>, perdida ${fmt(dB.loss[i],1)} kW`;
 }
 function drawMon(){
-  const {A,B}=last, d=A.months.map((a,i)=>B.months[i].gen-a.gen), mx=Math.max(...d.map(Math.abs))||1;
-  $('mRows').innerHTML=d.map((v,i)=>{const w=Math.abs(v)/mx*50;return `<div class="mrow"><span>${MES[i]}</span><div class="mtrack"><div class="mbar" style="${v>=0?`left:50%;background:var(--zg)`:`right:50%;background:var(--neg)`};width:${w}%"></div></div><span class="v">${sgn(v)} kWh</span></div>`}).join('');
+  const {A,B}=last, d=A.months.map((a,i)=>B.months[i].gen-a.gen), mx=Math.max(...d.map(Math.abs))||1, mix=d.some(v=>v>0)&&d.some(v=>v<0), o=mix?50:(d.some(v=>v<0)?100:0), sc=mix?50:100;
+  $('mRows').innerHTML=d.map((v,i)=>{const w=Math.abs(v)/mx*sc;return `<div class="mrow"><span>${MES[i]}</span><div class="mtrack" style="--ax:${o}%"><div class="mbar" style="${v>=0?`left:${o}%;background:var(--zg)`:`right:${100-o}%;background:var(--neg)`};width:${w}%"></div></div><span class="v">${sgn(v)} kWh</span></div>`}).join('');
 }
 function drawSw(){
   const s=$('sSw'),W=s.clientWidth,H=s.clientHeight; if(!W)return;
   const {sw,A}=last, ref=A.T[met==='kwh'?'gen':'val'], vals=sw.map(x=>x[met]).concat(ref);
   let lo=Math.min(...vals),hi=Math.max(...vals); const pad=Math.max((hi-lo)*.12,Math.abs(hi)*.02,1); lo-=pad; hi+=pad;
   const st=nice(hi-lo,4); lo=Math.floor(lo/st)*st; hi=Math.ceil(hi/st)*st;
-  const L=W<520?52:64,R=14,T=14,B=34, nmax=S.n||1, X=n=>L+n/nmax*(W-L-R), Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
-  const big=hi>=20000, u=met==='kwh'?(v=>big?fmt(v/1000,0)+(W<520?'':' MWh'):fmt(v)+(W<520?'':' kWh')):(v=>big?'R$ '+fmt(v/1000,0)+' mil':'R$ '+fmt(v));
-  let g='';
+  const L=46,R=14,T=26,B=34, nmax=S.n||1, X=n=>L+n/nmax*(W-L-R), Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
+  const big=hi>=20000, u=v=>big?fmt(v/1000,0):fmt(v);
+  let g=`<text x="${L-6}" y="12" text-anchor="start" style="font-size:12px">${met==='kwh'?(big?'MWh/ano':'kWh/ano'):(big?'R$ mil/ano':'R$/ano')}</text>`;
   ticks(lo,hi,st).forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${u(v)}</text>`});
   const xs=Math.max(1,nice(nmax,W<520?3:6)); ticks(0,Math.floor(nmax/xs)*xs,xs).forEach(n=>{g+=`<text x="${X(n)}" y="${H-14}" text-anchor="middle">${n}</text>`});
   g+=`<text x="${W-R}" y="${H-1}" text-anchor="end">módulos no zero grid</text>`;
   g+=`<line x1="${L}" x2="${W-R}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="var(--neg)" stroke-width="2" stroke-dasharray="6 4"/><text x="${W-R}" y="${Y(ref)-7}" text-anchor="end">A · overload</text>`;
   g+=`<path d="M${sw.map(x=>X(x.nz).toFixed(1)+','+Y(x[met]).toFixed(1)).join('L')}" fill="none" stroke="var(--zg)" stroke-width="2.5"/>`;
   const best=sw.reduce((m,x)=>x[met]>m[met]?x:m,sw[0]), cur=sw.reduce((m,x)=>Math.abs(x.nz-S.nz)<Math.abs(m.nz-S.nz)?x:m,sw[0]);
-  g+=`<circle cx="${X(best.nz)}" cy="${Y(best[met])}" r="6" fill="var(--zg)" stroke="var(--bg)" stroke-width="2"/><text x="${X(best.nz)}" y="${Y(best[met])-12}" text-anchor="${best.nz>nmax*.75?'end':best.nz<nmax*.25?'start':'middle'}">melhor: ${best.nz}</text>`;
-  g+=`<circle cx="${X(cur.nz)}" cy="${Y(cur[met])}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>`;
-  g+=`<line class="xh" y1="${T}" y2="${H-B}" stroke="var(--ink)" visibility="hidden"/>`;
+  g+=`<circle cx="${X(best.nz)}" cy="${Y(best[met])}" r="6" fill="var(--zg)" stroke="var(--bg)" stroke-width="2"/><text x="${X(best.nz)}" y="${Y(best[met])-14}" text-anchor="${best.nz>nmax*.75?'end':best.nz<nmax*.25?'start':'middle'}">melhor: ${best.nz}</text>`;
+  if(cur.nz!==best.nz)g+=`<circle cx="${X(cur.nz)}" cy="${Y(cur[met])}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>`;
+  g+=`<line class="xh" y1="${T+22}" y2="${H-B}" stroke="var(--ink)" stroke-opacity=".5" visibility="hidden"/>`;
   s.innerHTML=g;
   const rd=x=>{const l=s.querySelector('.xh');l.setAttribute('x1',X(x.nz));l.setAttribute('x2',X(x.nz));l.setAttribute('visibility','visible');
     const d=x[met]-ref; $('swRead').innerHTML=`<b>${x.nz} módulos</b> no zero grid (${fmt(x.nz*S.wp/1000,1)} kWp; on-grid com overload ${fmt(ov((S.n-x.nz)*S.wp/1000,S.invB*S.qB*S.acx/100))}%): ${met==='kwh'?`<b>${fmt(x.kwh)} kWh/ano</b>, ${sgn(d)} kWh`:`<b>R$ ${fmt(x.brl)}/ano</b>, ${sgn(d)} R$`} em relação ao A`;};
@@ -518,9 +593,9 @@ function drawSw(){
   $('swT').textContent=best.nz===0?'Nesta configuração, mover módulos para o zero grid não compensa':`O melhor ponto é ${best.nz} módulos no zero grid`;
 }
 function drawTab(){
-  const {A,B}=last, cols=['Mês','CC disponível','A aproveitada','A clipping','B aproveitada','B clipping','B limitação zero grid','Zero grid usado','B − A'];
+  const {A,B}=last, cols=['Mês','CC disponível','Aproveitada','Clipping','Aproveitada','Clipping','Sem carga','Zero grid usado','B − A'];
   const row=(n,a,b)=>`<td>${n}</td><td>${fmt(a.dc)}</td><td>${fmt(a.gen)}</td><td>${fmt(a.clip)}</td><td>${fmt(b.gen)}</td><td>${fmt(b.clip)}</td><td>${fmt(b.curt)}</td><td>${fmt(b.zg)}</td><td>${sgn(b.gen-a.gen)}</td>`;
-  $('tbl').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${A.months.map((a,i)=>`<tr>${row(MES[i],a,B.months[i])}</tr>`).join('')}</tbody><tfoot><tr>${row('Ano',A.T,B.T)}</tr></tfoot>`;
+  $('tbl').innerHTML=`<thead><tr><th colspan="2"></th><th colspan="2">A · overload</th><th colspan="4">B · on-grid + zero grid</th><th></th></tr><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${A.months.map((a,i)=>`<tr>${row(MES[i],a,B.months[i])}</tr>`).join('')}</tbody><tfoot><tr>${row('Ano',A.T,B.T)}</tr></tfoot>`;
 }
 
 // eventos
