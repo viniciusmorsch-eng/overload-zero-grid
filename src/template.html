@@ -42,7 +42,8 @@ h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:
 #inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding:0 8px 0 2px;scrollbar-width:thin}
 .ihead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding-bottom:12px}
 .ihead h2{font-size:20px}
-.ihead div{display:flex;gap:8px}
+.ihead div{display:flex;flex-wrap:wrap;gap:8px}
+button:disabled{opacity:.6;cursor:progress}
 .res{display:grid;gap:40px}
 details.sec{border-top:1px solid var(--line)}
 details.sec>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:14px 0;cursor:pointer;list-style:none}
@@ -162,7 +163,8 @@ tfoot td{font-weight:600;border-top:2px solid var(--ink)}
 
 <div class="wrap">
   <aside id="inputs" aria-label="Dados de entrada">
-    <div class="ihead"><h2>Dados do estudo</h2><div><button class="pri" id="bCopy" type="button">Copiar resumo</button><button id="bReset" type="button">Restaurar exemplo</button></div></div>
+    <div class="ihead"><h2>Dados do estudo</h2><div><button class="pri" id="bPdf" type="button">Salvar PDF</button><button id="bCopy" type="button">Copiar resumo</button><button id="bReset" type="button">Restaurar exemplo</button></div></div>
+    <label class="f full" for="titulo" style="margin-bottom:14px">Nome do estudo (aparece no PDF)<input id="titulo" type="text" autocomplete="off" placeholder="Ex.: Cliente · galpão 2"></label>
     <div id="secs"></div>
     <p class="hint" style="padding-bottom:16px">Exemplo carregado: irradiação e temperatura aproximadas de Jaraguá do Sul (SC), tarifas e custo ilustrativos. Substitua pelos dados do projeto (SunData/CRESESB ou Atlas Solar). Os campos de 12 meses e de 24 horas aceitam colar uma linha de valores de uma planilha.</p>
   </aside>
@@ -244,7 +246,7 @@ const PRE={
   res:{n:'Residencial',we:100,s:[.3,.25,.25,.25,.25,.3,.45,.5,.4,.35,.35,.4,.45,.4,.35,.35,.4,.6,.9,1,.95,.8,.6,.4]},
   cus:{n:'Personalizado',s:null}
 };
-const DEF={on:{inv:[75],mod:[[164,610]]},zg:{inv:[50],mod:[[82,610]]},acx:100,
+const DEF={titulo:'',on:{inv:[75],mod:[[164,610]]},zg:{inv:[50],mod:[[82,610]]},acx:100,
   lmode:'det',cm:1500,pre:'ind1',pk:60,wd:22,wePct:25,prio:'zg',margin:3,
   lat:-26.48,lon:-49.07,tz:-3,tilt:10,az:0,fB:0,tiltB:10,azB:0,dtype:'ghi',
   lossDC:6,eta:97.5,lossAC:1,gam:-0.34,noct:44,alb:0.2,mI:50,nu:'4',
@@ -319,6 +321,7 @@ function readSys(){
   }
 }
 function fill(){
+  $('titulo').value=S.titulo||'';
   drawSys('on'); drawSys('zg');
   SIMPLE.forEach(k=>$(k).value=String(S[k]).replace('.',','));
   $('lmode').value=S.lmode; $('pre').value=S.pre; $('dtype').value=S.dtype; modo(); $('nu').value=S.nu; $('limit').checked=!!S.limit;
@@ -327,6 +330,7 @@ function fill(){
   S.load.forEach((v,h)=>$('h'+h).value=String(v).replace('.',','));
 }
 function read(){
+  S.titulo=$('titulo').value.trim().slice(0,80);
   readSys();
   SIMPLE.forEach(k=>{const v=num($(k).value); if(isFinite(v))S[k]=v;});
   S.lmode=$('lmode').value; S.pre=$('pre').value; S.dtype=$('dtype').value; S.nu=$('nu').value; S.limit=$('limit').checked;
@@ -489,6 +493,182 @@ function drawTab(){
   $('tbl').innerHTML=`<thead><tr><th colspan="2"></th><th colspan="2">A · overload</th><th colspan="4">B · on-grid + zero grid</th><th></th></tr><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${A.months.map((a,i)=>`<tr>${row(MES[i],a,B.months[i])}</tr>`).join('')}</tbody><tfoot><tr>${row('Ano',A.T,B.T)}</tr></tfoot>`;
 }
 
+// ===== Relatório em PDF (jsPDF + autotable, carregados só no clique) =====
+const CDN=['https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js'];
+const loadJs=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>{e.remove();no(new Error('cdn'))};document.head.appendChild(e)});
+async function libsPdf(){if(!window.jspdf)await loadJs(CDN[0]);if(!window.jspdf.jsPDF.API.autoTable)await loadJs(CDN[1]);return window.jspdf.jsPDF;}
+const T=s=>String(s).replace(/[−–—]/g,'-').replace(/≈/g,'~').replace(/[“”]/g,'"').replace(/[\u00a0\u202f]/g,' ').replace(/²/g,'2');
+const PC={ink:'#15191e',mut:'#5a626c',line:'#d9dde2',panel:'#f3f4f6',sun:'#ffd23f',on:'#257de0',zg:'#00b894',clip:'#ec4647',clipL:'#f7b9b9',curt:'#f47230',curtL:'#fbd0b8',conv:'#c4cad1'};
+function relatorio(doc){
+  const {A,B,sw,cB,p,P}=last, a=A.T, b=B.T, cA=cfgA(), W=210, M=14, CW=W-2*M;
+  const oA=ov(cA.kwpOn,cA.acOn), oB=ov(cB.kwpOn,cB.acOn), oZ=ov(cB.kwpZ,cB.acZ), nMod=nOf('on')+nOf('zg');
+  let y=0;
+  const need=h=>{if(y+h>280){doc.addPage();y=18;}};
+  const txt=(s,x,yy,o={})=>{doc.setFont('helvetica',o.b?'bold':'normal');doc.setFontSize(o.s||9);doc.setTextColor(o.c||PC.ink);doc.text(T(s),x,yy,o.a?{align:o.a}:undefined);};
+  const h2=s=>{need(16);y+=3;txt(s,M,y,{b:1,s:13});y+=5;};
+  const para=(s,o={})=>{const sz=o.s||9;doc.setFont('helvetica',o.b?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(o.c||PC.mut);const L=doc.splitTextToSize(T(s),o.w||CW);const lh=sz*.42;need(L.length*lh+1);doc.text(L,o.x||M,y+sz*.3);y+=L.length*lh+1.5;};
+  const tbl=(head,body,o={})=>{doc.autoTable({startY:o.y??y,head:head?[head.map(T)]:undefined,body:body.map(r=>r.map(T)),theme:'striped',margin:{left:o.left??M,right:o.right??M},tableWidth:o.w||'auto',
+    styles:{fontSize:o.fs||8.2,cellPadding:1.5,textColor:PC.ink,overflow:'linebreak'},headStyles:{fillColor:PC.ink,textColor:'#ffffff',fontStyle:'bold',halign:o.hal||'right'},alternateRowStyles:{fillColor:PC.panel},
+    columnStyles:o.cs||{0:{halign:'left',fontStyle:'bold'}},
+    didParseCell:d=>{if(d.section==='head'&&d.column.index===0)d.cell.styles.halign='left';if(d.section==='body'&&d.column.index>0&&!o.left0)d.cell.styles.halign='right';if(o.foot&&d.section==='body'&&d.row.index===body.length-1)d.cell.styles.fontStyle='bold';}});
+    if(o.y===undefined)y=doc.lastAutoTable.finalY+5;return doc.lastAutoTable.finalY;};
+  const poly=(pts,style)=>{if(pts.length<2)return;const d=[];for(let i=1;i<pts.length;i++)d.push([pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]]);doc.lines(d,pts[0][0],pts[0][1],[1,1],style,style!=='S');};
+  const kv=(rows)=>rows.filter(r=>r[1]!==null&&r[1]!==undefined);
+
+  // cabeçalho
+  doc.setFillColor(PC.sun);doc.rect(0,0,W,30,'F');
+  txt('Estudo de geração · Overload × zero grid',M,13,{b:1,s:17});
+  const hoje=new Date().toLocaleDateString('pt-BR');
+  txt(`${S.titulo?S.titulo+' · ':''}gerado em ${hoje}`,M,21,{s:9.5});
+  y=40;
+  // conclusão
+  para($('flT').textContent,{b:1,s:12,c:PC.ink});y+=1;
+  const dE=b.gen-a.gen, dV=b.val-a.val, bestE=sw.reduce((m,x)=>x.kwh>m.kwh?x:m,sw[0]);
+  const figs=[['Ganho com zero grid',`${sgn(dE)} kWh/ano`,`${sgn(dE/a.gen*100,1)}% em relação ao A`],['Valor a mais por ano',`${dV<0?'−':'+'}R$ ${fmt(Math.abs(dV))}`,'autoconsumo + créditos'],
+    ['Payback do custo adicional',dV>0?`${fmt(S.cost/dV,1)} anos`:'não se paga',`sobre R$ ${fmt(S.cost)}`],['Melhor zero grid',bestE.kz<=0?'sem zero grid':`${fmt(bestE.kz,1)} kWp`,bestE.kz<=0?'mover módulos não compensa':`≈ ${modsFor(bestE.kz)} módulos`]];
+  const bw=(CW-9)/4;
+  figs.forEach(([l,v,s],i)=>{const x=M+i*(bw+3);doc.setFillColor(PC.panel);doc.roundedRect(x,y,bw,19,1.5,1.5,'F');txt(l,x+3,y+5,{s:7.5,c:PC.mut});txt(v,x+3,y+11.5,{b:1,s:12.5});txt(s,x+3,y+16.3,{s:7,c:PC.mut});});
+  y+=26;
+  // balanço de energia
+  h2('Para onde vai a energia dos módulos');
+  para(`A barra inteira é a energia CC dos ${fmt(nMod)} módulos (${fmt(cA.kwpOn,1)} kWp) no ano: ${fE(a.dc)}. Os dois cenários usam os mesmos módulos.`);
+  y+=5;
+  for(const [k,t,d,r] of [['A','Tudo no on-grid',`${fmt(cA.acOn,1)} kW · ${ovT(oA)}`,a],['B','On-grid + zero grid',`${fmt(cB.acOn,1)} kW (${ovT(oB)}) + ${fmt(cB.acZ,1)} kW zero grid (${ovT(oZ)})`,b]]){
+    need(26);
+    const conv=Math.max(0,r.dc-r.gen-r.clip-r.curt), pc=v=>r.dc>0?v/r.dc:0;
+    const seg=[[PC.on,'Entregue pelo on-grid',r.gen-r.zg],[PC.zg,'Aproveitado pelo zero grid',r.zg],[PC.conv,'Conversão',conv],[PC.clipL,'Clipping',r.clip,PC.clip],[PC.curtL,'Zero grid sem carga',r.curt,PC.curt]].filter(s=>s[2]>.5);
+    doc.setFillColor(PC.ink);doc.roundedRect(M,y-3.4,4.6,4.6,.8,.8,'F');txt(k,M+2.3,y,{b:1,s:8.5,c:'#ffffff',a:'center'});
+    txt(t,M+7,y,{b:1,s:10});txt(d,M+7+doc.getTextWidth(T(t))+3,y,{s:8,c:PC.mut});
+    txt(`${fE(r.gen)} aproveitados · ${fmt(pc(r.gen)*100,1)}%`,M+CW,y,{b:1,s:10,a:'right'});
+    y+=3;let x=M;
+    for(const [c,n,v,ol] of seg){const w=pc(v)*CW;doc.setFillColor(c);doc.rect(x,y,w,7,'F');if(ol){doc.setDrawColor(ol);doc.setLineWidth(.35);doc.rect(x,y,w,7,'S');}
+      if(w>14&&(c===PC.on||c===PC.zg))txt(fmt(pc(v)*100)+'%',x+w/2,y+4.7,{b:1,s:8,c:'#ffffff',a:'center'});x+=w;}
+    y+=11;let lx=M;
+    for(const [c,n,v,ol] of seg){const s=`${n} ${r.dc>=1e4?fmt(v/1000,1)+' MWh':fmt(v)+' kWh'}`;doc.setFont('helvetica','normal');doc.setFontSize(7.8);const tw=doc.getTextWidth(T(s))+9;if(lx+tw>M+CW){lx=M;y+=4.2;}
+      doc.setFillColor(c);doc.rect(lx,y-2.4,3,2.6,'F');if(ol){doc.setDrawColor(ol);doc.rect(lx,y-2.4,3,2.6,'S');}txt(s,lx+4.2,y,{s:7.8,c:PC.mut});lx+=tw;}
+    y+=7;
+  }
+  // resultado anual
+  h2('Resultado anual');
+  const f0=v=>fmt(v), kp=r=>cA.kwpOn>0?fmt(r.gen/cA.kwpOn):'–';
+  tbl(['Energia (kWh/ano)','A · overload','B · on-grid + zero grid','B − A'],[
+    ['CC disponível',f0(a.dc),f0(b.dc),sgn(b.dc-a.dc)],
+    ['Entregue pelo on-grid',f0(a.gen-a.zg),f0(b.gen-b.zg),sgn((b.gen-b.zg)-(a.gen-a.zg))],
+    ['Aproveitado pelo zero grid',f0(a.zg),f0(b.zg),sgn(b.zg-a.zg)],
+    ['Clipping',f0(a.clip),f0(b.clip),sgn(b.clip-a.clip)],
+    ['Zero grid sem carga',f0(a.curt),f0(b.curt),sgn(b.curt-a.curt)],
+    ['Consumido na hora (autoconsumo)',f0(a.self),f0(b.self),sgn(b.self-a.self)],
+    ['Injetado na rede',f0(a.inj),f0(b.inj),sgn(b.inj-a.inj)],
+    ['Produtividade (kWh/kWp)',kp(a),kp(b),cA.kwpOn>0?sgn((b.gen-a.gen)/cA.kwpOn):'–'],
+    ['Valor anual (R$)',f0(a.val),f0(b.val),sgn(b.val-a.val)],
+    ['Energia aproveitada',f0(a.gen),f0(b.gen),sgn(b.gen-a.gen)],
+  ],{foot:1});
+
+  // gráficos
+  doc.addPage();y=18;
+  h2('Potência ao longo do dia');
+  para($('daySub').textContent);
+  const dA=daySer(p,P,cA,dMonth,dayMode), dB=daySer(p,P,cB,dMonth,dayMode);
+  let ym=0;for(let i=I0;i<I1;i++)ym=Math.max(ym,dA.on[i]+dA.loss[i],dB.on[i]+dB.zu[i]+dB.loss[i],dA.load[i]);
+  if(!(ym>0))ym=1;const st=nice(ym*1.05,4);ym=Math.ceil(ym*1.05/st)*st;
+  const pw=(CW-8)/2, ph=58; y+=2;
+  [[dA,`A · ${ovT(oA)}`,cA.acOn*(1-p.lossAC)],[dB,`B · on-grid ${ovT(oB)} + ${fmt(cB.kwpZ,1)} kWp zero grid`,cB.acOn*(1-p.lossAC)]].forEach(([d,tt,lim],k)=>{
+    const x0=M+k*(pw+8)+9, w=pw-9, y0=y+5, h=ph, X=i=>x0+((i+.5)*DT-I0*DT)/((I1-I0)*DT)*w, Y=v=>y0+h-v/ym*h;
+    txt(tt,M+k*(pw+8),y,{b:1,s:9});
+    doc.setDrawColor(PC.line);doc.setLineWidth(.2);
+    ticks(0,ym,st).forEach(v=>{doc.line(x0,Y(v),x0+w,Y(v));txt(fmt(v,st<1?1:0),x0-1.5,Y(v)+1,{s:7,c:PC.mut,a:'right'});});
+    for(let hh=6;hh<=20;hh+=2)txt(hh+'h',X(hh/DT-.5),y0+h+4,{s:7,c:PC.mut,a:'center'});
+    const idx=[];for(let i=I0;i<I1;i++)idx.push(i);
+    const band=(lo,hi,c)=>{doc.setFillColor(c);poly(idx.map(i=>[X(i),Y(hi(i))]).concat(idx.slice().reverse().map(i=>[X(i),Y(lo(i))])),'F');};
+    band(()=>0,i=>d.on[i],PC.on);band(i=>d.on[i],i=>d.on[i]+d.zu[i],PC.zg);band(i=>d.on[i]+d.zu[i],i=>d.on[i]+d.zu[i]+d.loss[i],PC.clipL);
+    doc.setDrawColor(PC.clip);doc.setLineWidth(.25);poly(idx.map(i=>[X(i),Y(d.on[i]+d.zu[i]+d.loss[i])]),'S');
+    doc.setDrawColor(PC.ink);doc.setLineWidth(.45);poly(idx.map(i=>[X(i),Y(d.load[i])]),'S');
+    doc.setLineWidth(.25);doc.setLineDashPattern([1.2,1],0);doc.line(x0,Y(lim),x0+w,Y(lim));doc.setLineDashPattern([],0);
+    txt(`limite CA on-grid ${fmt(lim,1)} kW`,x0+w,Y(lim)-1.2,{s:6.8,c:PC.mut,a:'right'});
+    txt('kW',x0-1.5,y0-2,{s:6.8,c:PC.mut,a:'right'});
+  });
+  y+=ph+12;
+  let lx=M;[[PC.on,'On-grid entregue'],[PC.zg,'Zero grid aproveitado'],[PC.clipL,'Perdida (clipping + zero grid sem carga)',PC.clip],[PC.ink,'Carga em dia útil',0,1]].forEach(([c,n,ol,ln])=>{
+    if(ln){doc.setDrawColor(c);doc.setLineWidth(.5);doc.line(lx,y-1,lx+4,y-1);}else{doc.setFillColor(c);doc.rect(lx,y-2.4,3,2.6,'F');if(ol){doc.setDrawColor(ol);doc.setLineWidth(.3);doc.rect(lx,y-2.4,3,2.6,'S');}}
+    txt(n,lx+5,y,{s:7.8,c:PC.mut});doc.setFontSize(7.8);lx+=doc.getTextWidth(T(n))+11;});
+  y+=8;
+  // ganho mês a mês
+  h2('Ganho mês a mês (B − A, kWh)');
+  {const dm=A.months.map((m,i)=>B.months[i].gen-m.gen), mx=Math.max(...dm.map(Math.abs))||1, mn=Math.min(0,...dm), mxv=Math.max(0,...dm), h=42, y0=y+4, cw=CW/12;
+    const Y=v=>y0+(mxv-v)/((mxv-mn)||1)*h;
+    doc.setDrawColor(PC.mut);doc.setLineWidth(.25);doc.line(M,Y(0),M+CW,Y(0));
+    dm.forEach((v,i)=>{const x=M+i*cw+cw*.18,w=cw*.64;doc.setFillColor(v>=0?PC.zg:PC.curt);const t0=Math.min(Y(v),Y(0)),hh=Math.abs(Y(v)-Y(0));if(hh>0)doc.rect(x,t0,w,hh,'F');
+      txt(sgn(v),x+w/2,v>=0?Y(v)-1.2:Y(v)+3,{s:6.6,c:PC.ink,a:'center'});txt(MES[i],x+w/2,y0+h+4.5,{s:7.2,c:PC.mut,a:'center'});});
+    y=y0+h+10;}
+  // varredura
+  h2($('swT').textContent);
+  para('Mesmos módulos e mesmos inversores, mudando só quanto vai para o zero grid. Linha tracejada: cenário A.');
+  {const ref=a.gen, vals=sw.map(x=>x.kwh).concat(ref);let lo=Math.min(...vals),hi=Math.max(...vals);const pad=Math.max((hi-lo)*.12,Math.abs(hi)*.02,1);lo-=pad;hi+=pad;
+    const st2=nice(hi-lo,4);lo=Math.floor(lo/st2)*st2;hi=Math.ceil(hi/st2)*st2;const big=hi>=20000;
+    need(70);const x0=M+12,w=CW-14,y0=y+5,h=52,K=cA.kwpOn||1,X=k=>x0+k/K*w,Y=v=>y0+h-(v-lo)/(hi-lo)*h;
+    txt(big?'MWh/ano':'kWh/ano',x0-1.5,y0-2,{s:6.8,c:PC.mut,a:'right'});
+    doc.setDrawColor(PC.line);doc.setLineWidth(.2);ticks(lo,hi,st2).forEach(v=>{doc.line(x0,Y(v),x0+w,Y(v));txt(big?fmt(v/1000):fmt(v),x0-1.5,Y(v)+1,{s:7,c:PC.mut,a:'right'});});
+    const xs=nice(K,6);ticks(0,Math.floor(K/xs)*xs,xs).forEach(k=>txt(fmt(k,xs<1?1:0),X(k),y0+h+4,{s:7,c:PC.mut,a:'center'}));
+    txt('kWp no zero grid',x0+w,y0+h+8.5,{s:7,c:PC.mut,a:'right'});
+    doc.setDrawColor(PC.curt);doc.setLineWidth(.45);doc.setLineDashPattern([1.6,1.2],0);doc.line(x0,Y(ref),x0+w,Y(ref));doc.setLineDashPattern([],0);txt('A · overload',x0+w,Y(ref)-1.4,{s:7,c:PC.mut,a:'right'});
+    doc.setDrawColor(PC.zg);doc.setLineWidth(.7);poly(sw.map(s=>[X(s.kz),Y(s.kwh)]),'S');
+    const best=sw.reduce((m,x)=>x.kwh>m.kwh?x:m,sw[0]), kz=kwpOf('zg');
+    doc.setFillColor(PC.zg);doc.circle(X(best.kz),Y(best.kwh),1.3,'F');txt(`melhor: ${fmt(best.kz,1)} kWp`,X(best.kz),Y(best.kwh)-2.6,{s:7,c:PC.ink,a:'center'});
+    const cur=sw.reduce((m,x)=>Math.abs(x.kz-kz)<Math.abs(m.kz-kz)?x:m,sw[0]);if(cur.kz!==best.kz){doc.setFillColor('#ffffff');doc.setDrawColor(PC.ink);doc.setLineWidth(.35);doc.circle(X(cur.kz),Y(cur.kwh),1.2,'FD');txt('atual',X(cur.kz),Y(cur.kwh)+4.2,{s:7,c:PC.mut,a:'center'});}
+    y=y0+h+12;}
+
+  // balanço mensal
+  doc.addPage();y=18;
+  h2('Balanço mensal (kWh)');
+  const mrow=(n,x,z)=>[n,fmt(x.dc),fmt(x.gen),fmt(x.clip),fmt(z.gen),fmt(z.clip),fmt(z.curt),fmt(z.zg),sgn(z.gen-x.gen)];
+  tbl(['Mês','CC disponível','A aproveitada','A clipping','B aproveitada','B clipping','B zero grid sem carga','Zero grid usado','B − A'],A.months.map((m,i)=>mrow(MES[i],m,B.months[i])).concat([mrow('Ano',a,b)]),{foot:1});
+  const wtxt=$('warn').hidden?'':$('warn').textContent; if(wtxt){para('Atenção: '+wtxt,{c:PC.ink});y+=2;}
+
+  // dados do estudo
+  h2('Dados do estudo');
+  const invs=s=>S[s].inv.map(v=>fmt(v,1)+' kW').join(' + '), mods=s=>S[s].mod.map(([q,w])=>`${q} × ${fmt(w)} Wp`).join(' + ');
+  const y1=y, hw=(CW-6)/2;
+  const fL=tbl(['Sistemas',''],[
+    ['On-grid · inversores',invs('on')],['On-grid · módulos',mods('on')],['On-grid · total',`${fmt(cB.kwpOn,1)} kWp em ${fmt(cB.acOn,1)} kW · ${ovT(oB)}`],
+    ['Zero grid · inversores',invs('zg')],['Zero grid · módulos',mods('zg')],['Zero grid · total',`${fmt(cB.kwpZ,1)} kWp em ${fmt(cB.acZ,1)} kW · ${ovT(oZ)}`],
+    ['Cenário A (comparação)',`${fmt(nMod)} módulos (${fmt(cA.kwpOn,1)} kWp) em ${fmt(cA.acOn,1)} kW · ${ovT(oA)}`],['Potência CA máxima',`${fmt(S.acx)}% da nominal`]],{y:y1,w:hw,left0:1,cs:{0:{fontStyle:'bold',cellWidth:30}}});
+  const fR=tbl(['Carga, zero grid e economia',''],kv([
+    ['Carga informada',S.lmode==='med'?'Média (consumo mensal)':'Detalhada (perfil hora a hora)'],['Perfil de uso',PRE[S.pre].n],
+    S.lmode==='med'?['Consumo médio',`${fmt(S.cm)} kWh/mês`]:['Demanda de pico',`${fmt(Math.max(...p.load),1)} kW`],
+    ['Consumo anual',`${fmt(a.cons)} kWh`],['Dias úteis · fim de semana',`${fmt(S.wd)} dias/mês · ${fmt(S.wePct)}% do dia útil`],
+    ['Prioridade',S.prio==='on'?'On-grid atende primeiro':'Zero grid atende primeiro'],['Margem anti-injeção',`${fmt(S.margin,1)}% da carga`],
+    ['Autoconsumo · crédito',`R$ ${fmt(S.va,2)} · R$ ${fmt(S.vi,2)} por kWh`],['Custo adicional do B',`R$ ${fmt(S.cost)}`],['Créditos limitados ao consumo',S.limit?'Sim':'Não']]),{y:y1,w:hw,left:M+hw+6,left0:1,cs:{0:{fontStyle:'bold',cellWidth:30}}});
+  y=Math.max(fL,fR)+5;
+  tbl(['Local, perdas e modelo','','',''],[
+    ['Latitude · longitude',`${fmt(S.lat,2)}° · ${fmt(S.lon,2)}°`,'Fuso',`UTC ${fmt(S.tz)}`],
+    ['Inclinação · azimute',`${fmt(S.tilt)}° · ${fmt(S.az)}°`,'Orientação 2',S.fB>0?`${fmt(S.fB)}% dos módulos · ${fmt(S.tiltB)}° · ${fmt(S.azB)}°`:'não usada'],
+    ['Irradiação informada',S.dtype==='poa'?'Plano dos módulos':'Plano horizontal (GHI)','Média anual',`${fmt(S.hsp.reduce((s,v)=>s+v,0)/12,2)} kWh/m²·dia`],
+    ['Perdas CC',`${fmt(S.lossDC,1)}%`,'Eficiência do inversor',`${fmt(S.eta,1)}%`],
+    ['Perdas CA',`${fmt(S.lossAC,1)}%`,'Coef. temperatura Pmax',`${fmt(S.gam,2)} %/°C`],
+    ['NOCT',`${fmt(S.noct)} °C`,'Albedo',fmt(S.alb,2)],
+    ['Intermitência de nuvens',`${fmt(S.mI)}%`,'Variabilidade entre dias',{8:'Baixa',4:'Média','2.2':'Alta'}[S.nu]||S.nu]],
+    {left0:1,cs:{0:{fontStyle:'bold',cellWidth:38},2:{fontStyle:'bold',cellWidth:38}}});
+  const mrows=[['Irradiação (kWh/m²·dia)',...S.hsp.map(v=>fmt(v,2))],['Temperatura diurna (°C)',...S.temp.map(v=>fmt(v,1))]];
+  if(S.lmode!=='med')mrows.push(['Sazonalidade da carga',...S.sz.map(v=>fmt(v,2))]);
+  tbl(['Mês',...MES],mrows,{fs:7.6,cs:{0:{fontStyle:'bold',cellWidth:38}}});
+  tbl(['Carga (kW, dia útil)',...Array.from({length:12},(_,h)=>h+'h')],[['0h a 11h',...p.load.slice(0,12).map(v=>fmt(v,1))]],{fs:7.6,cs:{0:{fontStyle:'bold',cellWidth:38}}});
+  tbl(['',...Array.from({length:12},(_,h)=>(h+12)+'h')],[['12h a 23h',...p.load.slice(12).map(v=>fmt(v,1))]],{fs:7.6,cs:{0:{fontStyle:'bold',cellWidth:38}}});
+  // método
+  h2('Como o cálculo é feito');
+  [...document.querySelectorAll('.notes li')].forEach(li=>{para('• '+li.textContent);});
+  // rodapé
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setDrawColor(PC.line);doc.setLineWidth(.2);doc.line(M,287,W-M,287);
+    txt('Estudo comparativo. Confirme a geração final no PVsyst/PV*SOL com dados horários do local.',M,291.5,{s:7,c:PC.mut});txt(`${i} / ${n}`,W-M,291.5,{s:7,c:PC.mut,a:'right'});}
+}
+const nomeArq=()=>{const d=new Date(),z=x=>String(x).padStart(2,'0'),base=(S.titulo||'estudo-overload-zero-grid').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'estudo';return `${base}-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.pdf`;};
+async function salvarPdf(){
+  const bt=$('bPdf'), old=bt.textContent; bt.disabled=true; bt.textContent='Gerando PDF…';
+  try{const J=await libsPdf(); clearTimeout(tmr); run(); const doc=new J({unit:'mm',format:'a4'}); relatorio(doc); doc.save(nomeArq()); toast('PDF salvo');}
+  catch(e){console.error(e); toast(e&&e.message==='cdn'?'Sem conexão para carregar o gerador de PDF':'Não foi possível gerar o PDF');}
+  finally{bt.disabled=false; bt.textContent=old;}
+}
+
 // eventos
 let tmr=null; const later=()=>{clearTimeout(tmr);tmr=setTimeout(run,180)};
 $('inputs').addEventListener('input',e=>{
@@ -518,11 +698,12 @@ $('dMonth').innerHTML=MES.map((m,i)=>`<option value="${i}">${['Janeiro','Feverei
 $('dMonth').onchange=e=>{dMonth=+e.target.value;drawDay()};
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{dayMode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawDay()});
 document.querySelectorAll('[data-met]').forEach(b=>b.onclick=()=>{met=b.dataset.met;document.querySelectorAll('[data-met]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+$('bPdf').onclick=salvarPdf;
 $('bReset').onclick=()=>{S=structuredClone(DEF);fill();run();toast('Exemplo restaurado')};
 function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;setTimeout(()=>t.style.opacity=0,1800)}
 $('bCopy').onclick=async()=>{
   const {A,B}=last,a=A.T,b=B.T,cA=cfgA(),cB=last.cB;
-  const txt=[`Estudo de geração: overload × zero grid`,
+  const txt=[`Estudo de geração: overload × zero grid${S.titulo?' · '+S.titulo:''}`,
   `On-grid: inversores ${S.on.inv.map(v=>fmt(v,1)+' kW').join(' + ')} · módulos ${S.on.mod.map(([q,w])=>q+' × '+fmt(w)+' Wp').join(' + ')} = ${fmt(kwpOf('on'),1)} kWp`,
   `Zero grid: inversores ${S.zg.inv.map(v=>fmt(v,1)+' kW').join(' + ')} · módulos ${S.zg.mod.map(([q,w])=>q+' × '+fmt(w)+' Wp').join(' + ')} = ${fmt(kwpOf('zg'),1)} kWp`,
   S.lmode==='med'?`Carga: consumo médio ${fmt(S.cm)} kWh/mês, perfil ${PRE[S.pre].n}`:`Carga: perfil ${PRE[S.pre].n}, pico ${fmt(Math.max(...S.load),1)} kW`,
