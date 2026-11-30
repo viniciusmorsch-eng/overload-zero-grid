@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 
 const code = readFileSync(new URL('../src/model.js', import.meta.url), 'utf8');
 const ctx = vm.createContext({ Math, Float32Array, Float64Array, Array, Number });
-vm.runInContext(code + '\nthis.M={prep,simulate,daySeries,MD,ST,DT,NC};', ctx);
-const { prep, simulate, daySeries } = ctx.M;
+vm.runInContext(code + '\nthis.M={prep,simulate,daySeries,loadMonthly,MD,ST,DT,NC};', ctx);
+const { prep, simulate, daySeries, loadMonthly } = ctx.M;
 
 // Exemplo padrão da calculadora (Jaraguá do Sul/SC, indústria 1 turno, pico 60 kW)
 const shape = [.12,.12,.12,.12,.12,.12,.3,1,1,1,1,.75,.9,1,1,1,1,.45,.15,.12,.12,.12,.12,.12];
@@ -66,5 +66,19 @@ t('valores extremos não geram NaN', () => {
 t('curva do dia de céu limpo respeita o limite CA do inversor', () => {
   const d = daySeries(base, P, { kwpOn: K, acOn: 75, kwpZ: 0, acZ: 0 }, 0, 'clear');
   assert.ok(Math.max(...d.on) <= 75 * (1 - base.lossAC) + 1e-9);
+});
+t('modo Média com 12 consumos: cada mês soma o consumo informado', () => {
+  const kwh = [9000, 8500, 9800, 9200, 8800, 8000, 7900, 8600, 8900, 9400, 9100, 9600];
+  const C = loadMonthly(shape, kwh, 22, .25);
+  const R = simulate({ ...base, load: C.load, sz: C.sz }, P, { kwpOn: K, acOn: 75, kwpZ: 0, acZ: 0 });
+  R.months.forEach((m, i) => assert.ok(Math.abs(m.cons - kwh[i]) < 1e-6 * kwh[i], `mês ${i + 1}: ${m.cons} × ${kwh[i]}`));
+});
+t('modo Média: 12 consumos iguais somam o total do ano; tudo zero não quebra', () => {
+  const C = loadMonthly(shape, Array(12).fill(1500), 22, .25);
+  C.sz.forEach((v, i) => assert.ok(Math.abs(v - 1) < .1, `mês ${i + 1}: ${v}`));
+  const R = simulate({ ...base, load: C.load, sz: C.sz }, P, { kwpOn: K, acOn: 75, kwpZ: 0, acZ: 0 });
+  assert.ok(Math.abs(R.T.cons - 18000) < 1e-6);
+  const Z = loadMonthly(shape, Array(12).fill(0), 22, .25);
+  assert.ok([...Z.load, ...Z.sz].every(v => v === 0));
 });
 console.log(`\n${ok} testes do modelo passaram`);

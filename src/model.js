@@ -69,6 +69,16 @@ function prep(p){
   }
   return {pdc,w,info};
 }
+// carga do modo Média: curva do perfil (formato) + 12 consumos mensais (kWh).
+// Devolve a curva de dia útil em kW (escala da média dos meses) e o multiplicador por mês
+// que faz cada mês somar o consumo informado. wd = dias úteis/mês, we = fim de semana (fração do útil).
+function loadMonthly(shape,kwh,wd,we){
+  const sh=shape.reduce((a,b)=>a+Math.max(0,b),0), q=kwh.map(v=>Math.max(0,+v||0)), mean=q.reduce((a,b)=>a+b,0)/12;
+  const eq=MD.map(d=>{const w=Math.min(Math.max(0,wd),d);return (w+(d-w)*Math.max(0,we))*sh;}); // kWh do mês com curva de 1 kW
+  const ann=eq.reduce((a,b)=>a+b,0), k=ann>0?mean*12/ann:0, load=shape.map(x=>Math.max(0,x)*k);
+  const sz=eq.map((e,m)=>e*k>0?q[m]/(e*k):0);
+  return {load,sz};
+}
 function loadsFor(p,m){
   const Lw=new Float64Array(ST), Le=new Float64Array(ST);
   for(let i=0;i<ST;i++){const L=p.load[Math.floor(i*DT)]*p.sz[m]; Lw[i]=L; Le[i]=L*p.we;}

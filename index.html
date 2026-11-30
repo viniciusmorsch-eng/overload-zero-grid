@@ -67,6 +67,7 @@ details.sec[open]>summary::after{content:"–"}
 details.sec[open] .ss{display:none}
 .body{padding:0 0 18px}
 .m-med .only-det,.m-det .only-med{display:none}
+.m-det .only-m12,.m-med:not(.m-12) .only-m12,.m-med.m-12 .only-m1{display:none}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .f{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 .f.full{grid-column:1/-1}
@@ -322,6 +323,16 @@ function prep(p){
   }
   return {pdc,w,info};
 }
+// carga do modo Média: curva do perfil (formato) + 12 consumos mensais (kWh).
+// Devolve a curva de dia útil em kW (escala da média dos meses) e o multiplicador por mês
+// que faz cada mês somar o consumo informado. wd = dias úteis/mês, we = fim de semana (fração do útil).
+function loadMonthly(shape,kwh,wd,we){
+  const sh=shape.reduce((a,b)=>a+Math.max(0,b),0), q=kwh.map(v=>Math.max(0,+v||0)), mean=q.reduce((a,b)=>a+b,0)/12;
+  const eq=MD.map(d=>{const w=Math.min(Math.max(0,wd),d);return (w+(d-w)*Math.max(0,we))*sh;}); // kWh do mês com curva de 1 kW
+  const ann=eq.reduce((a,b)=>a+b,0), k=ann>0?mean*12/ann:0, load=shape.map(x=>Math.max(0,x)*k);
+  const sz=eq.map((e,m)=>e*k>0?q[m]/(e*k):0);
+  return {load,sz};
+}
 function loadsFor(p,m){
   const Lw=new Float64Array(ST), Le=new Float64Array(ST);
   for(let i=0;i<ST;i++){const L=p.load[Math.floor(i*DT)]*p.sz[m]; Lw[i]=L; Le[i]=L*p.we;}
@@ -389,7 +400,7 @@ const PRE={
   cus:{n:'Personalizado',s:null}
 };
 const DEF={titulo:'',on:{inv:[75],mod:[[164,610]]},zg:{inv:[50],mod:[[82,610]]},acx:100,
-  lmode:'det',cm:1500,pre:'ind1',pk:60,wd:22,wePct:25,prio:'zg',margin:3,
+  lmode:'det',cm:1500,cm12:false,cmm:null,pre:'ind1',pk:60,wd:22,wePct:25,prio:'zg',margin:3,
   lat:-26.48,lon:-49.07,tz:-3,tilt:10,az:0,fB:0,tiltB:10,azB:0,dtype:'ghi',
   lossDC:6,eta:97.5,lossAC:1,gam:-0.34,noct:44,alb:0.2,mI:50,nu:'4',
   va:0.85,vi:0.68,limit:false,cost:30000,
@@ -405,9 +416,9 @@ SEC('son','Sistema on-grid',`<div id="blk-on"></div><p class="cmp" id="cmpA"></p
 SEC('szg','Sistema zero grid',`<div id="blk-zg"></div>`,true)+
 SEC('carga','Carga da unidade',`
 <label class="f full" for="lmode">Como informar a carga<select id="lmode"><option value="med">Média · só o consumo mensal (grupo B)</option><option value="det">Detalhada · demanda e perfil hora a hora</option></select></label>
-<div class="g2" style="margin-top:10px"><label class="f full" for="pre">Perfil de uso<select id="pre">${Object.entries(PRE).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></label>${F('cm','Consumo médio mensal','kWh/mês','full only-med')}${F('pk','Demanda de pico','kW','full only-det')}${F('wd','Dias úteis/mês','dias')}${F('wePct','Fim de semana','% útil')}</div>
+<div class="g2" style="margin-top:10px"><label class="f full" for="pre">Perfil de uso<select id="pre">${Object.entries(PRE).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select></label><label class="radio full only-med" style="grid-column:1/-1"><input type="checkbox" id="cm12">Informar o consumo de cada mês (12 valores da fatura)</label>${F('cm','Consumo médio mensal','kWh/mês','full only-med only-m1')}<div class="full only-m12" style="grid-column:1/-1"><p class="lbl" style="margin-top:0">Consumo por mês (kWh) · dá para colar os 12 valores de uma vez</p>${G12('cmm')}</div>${F('pk','Demanda de pico','kW','full only-det')}${F('wd','Dias úteis/mês','dias')}${F('wePct','Fim de semana','% útil')}</div>
 <div class="lc"><div class="lc-h"><span>Curva em dia útil</span><span id="lcI"></span></div><div class="lbars" id="lbars"></div><div class="lax"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div></div>
-<p class="hint only-med">A curva vem do perfil de uso escolhido, ajustada para somar o consumo informado. Todos os meses com o mesmo consumo.</p>
+<p class="hint only-med only-m1">A curva vem do perfil de uso escolhido, ajustada para somar o consumo informado. Todos os meses com o mesmo consumo.</p><p class="hint only-m12">A curva vem do perfil de uso escolhido; cada mês é ajustado para somar o consumo informado nele.</p>
 <div class="only-det">
 <p class="lbl">Carga por hora em dia útil (kW) · editar muda o perfil para personalizado</p>
 <div class="grid12" id="hours">${Array.from({length:24},(_,h)=>`<label>${h}h<input id="h${h}" inputmode="decimal" data-h="${h}" autocomplete="off"></label>`).join('')}</div>
@@ -442,6 +453,7 @@ try{if(location.hash==='#reset'){localStorage.removeItem('ovzg1');history.replac
 try{const o=JSON.parse(localStorage.getItem('ovzg1')||'{}');
   if(!o.on&&o.wp){const nz=Math.min(o.n||0,o.nz||0);o.on={inv:Array(Math.max(1,o.qB||1)).fill(o.invB||75),mod:[[(o.n||0)-nz,o.wp]]};o.zg={inv:Array(Math.max(1,o.qZ||1)).fill(o.invZ||50),mod:[[nz,o.wp]]};}
   S=Object.assign(structuredClone(DEF),o);}catch(e){S=structuredClone(DEF)}
+if(!Array.isArray(S.cmm)||S.cmm.length!==12||!S.cmm.every(v=>isFinite(v)))S.cmm=Array(12).fill(S.cm);
 let dayMode='clear', met='kwh', dMonth=0, last=null;
 
 const SYS={on:'on-grid',zg:'zero grid'};
@@ -466,26 +478,29 @@ function fill(){
   $('titulo').value=S.titulo||'';
   drawSys('on'); drawSys('zg');
   SIMPLE.forEach(k=>$(k).value=String(S[k]).replace('.',','));
-  $('lmode').value=S.lmode; $('pre').value=S.pre; $('dtype').value=S.dtype; modo(); $('nu').value=S.nu; $('limit').checked=!!S.limit;
+  $('lmode').value=S.lmode; $('pre').value=S.pre; $('dtype').value=S.dtype; modo(); $('nu').value=S.nu; $('limit').checked=!!S.limit; $('cm12').checked=!!S.cm12; modo();
   $(S.prio==='on'?'prO':'prZ').checked=true;
-  ['hsp','temp','sz'].forEach(g=>S[g].forEach((v,i)=>$(g+i).value=String(v).replace('.',',')));
+  ['hsp','temp','sz','cmm'].forEach(g=>S[g].forEach((v,i)=>$(g+i).value=String(v).replace('.',',')));
   S.load.forEach((v,h)=>$('h'+h).value=String(v).replace('.',','));
 }
 function read(){
   S.titulo=$('titulo').value.trim().slice(0,80);
   readSys();
   SIMPLE.forEach(k=>{const v=num($(k).value); if(isFinite(v))S[k]=v;});
-  S.lmode=$('lmode').value; S.pre=$('pre').value; S.dtype=$('dtype').value; S.nu=$('nu').value; S.limit=$('limit').checked;
+  S.lmode=$('lmode').value; S.pre=$('pre').value; S.dtype=$('dtype').value; S.nu=$('nu').value; S.limit=$('limit').checked; S.cm12=$('cm12').checked;
   S.prio=$('prO').checked?'on':'zg';
-  ['hsp','temp','sz'].forEach(g=>{for(let i=0;i<12;i++){const v=num($(g+i).value); if(isFinite(v))S[g][i]=v;}});
+  ['hsp','temp','sz','cmm'].forEach(g=>{for(let i=0;i<12;i++){const v=num($(g+i).value); if(isFinite(v))S[g][i]=v;}});
+  S.cmm=S.cmm.map(v=>Math.max(0,v));
   for(let h=0;h<24;h++){const v=num($('h'+h).value); if(isFinite(v))S.load[h]=Math.max(0,v);}
   ['cm','acx','pk','wd','wePct','margin','lossDC','lossAC','cost','va','vi'].forEach(k=>{S[k]=Math.max(0,S[k])});
 }
 const save=()=>{try{localStorage.setItem('ovzg1',JSON.stringify(S))}catch(e){}};
-const modo=()=>{const c=$('carga');c.classList.toggle('m-med',$('lmode').value==='med');c.classList.toggle('m-det',$('lmode').value!=='med')};
+const modo=()=>{const c=$('carga');c.classList.toggle('m-med',$('lmode').value==='med');c.classList.toggle('m-det',$('lmode').value!=='med');c.classList.toggle('m-12',$('cm12').checked)};
+const m12=()=>S.lmode==='med'&&S.cm12, cmAvg=()=>m12()?S.cmm.reduce((a,b)=>a+b,0)/12:S.cm;
 function carga(){
   if(S.lmode!=='med')return {load:S.load,sz:S.sz};
   const shape=(PRE[S.pre]&&PRE[S.pre].s)||S.load, sh=shape.reduce((a,b)=>a+b,0);
+  if(S.cm12)return loadMonthly(shape,S.cmm,S.wd,S.wePct/100);
   let ann=0; for(let m=0;m<12;m++){const wd=Math.min(Math.max(0,S.wd),MD[m]); ann+=(wd+(MD[m]-wd)*Math.max(0,S.wePct/100))*sh;}
   const k=ann>0?S.cm*12/ann:0;
   return {load:shape.map(x=>x*k),sz:Array(12).fill(1)};
@@ -549,7 +564,7 @@ function render(){
   const avg=S.hsp.reduce((s,v)=>s+v,0)/12;
   $('ss-son').textContent=`${fmt(cB.kwpOn,1)} kWp em ${fmt(cB.acOn,1)} kW · ${ovT(oB)}`;
   $('ss-szg').textContent=`${fmt(cB.kwpZ,1)} kWp em ${fmt(cB.acZ,1)} kW · ${ovT(oZ)}`;
-  $('ss-carga').textContent=S.lmode==='med'?`${fmt(S.cm)} kWh/mês · ${PRE[S.pre].n}`:`${PRE[S.pre].n} · pico ${fmt(Lm,1)} kW`;
+  $('ss-carga').textContent=S.lmode==='med'?`${fmt(cmAvg())} kWh/mês${S.cm12?' (média)':''} · ${PRE[S.pre].n}`:`${PRE[S.pre].n} · pico ${fmt(Lm,1)} kW`;
   $('ss-zgs').textContent=`${S.prio==='on'?'On-grid atende primeiro':'Zero grid atende primeiro'} · margem ${fmt(S.margin,1)}%`;
   $('ss-loc').textContent=`${fmt(S.lat,2)}°, ${fmt(S.lon,2)}° · ${fmt(S.tilt)}° · ${fmt(avg,2)} kWh/m²·dia`;
   $('ss-per').textContent=`CC ${fmt(S.lossDC,1)}% · inversor ${fmt(S.eta,1)}% · nuvens ${fmt(S.mI)}%`;
@@ -786,7 +801,7 @@ function relatorio(doc){
     ['Cenário A (comparação)',`${fmt(nMod)} módulos (${fmt(cA.kwpOn,1)} kWp) em ${fmt(cA.acOn,1)} kW · ${ovT(oA)}`],['Potência CA máxima',`${fmt(S.acx)}% da nominal`]],{y:y1,w:hw,left0:1,cs:{0:{fontStyle:'bold',cellWidth:30}}});
   const fR=tbl(['Carga, zero grid e economia',''],kv([
     ['Carga informada',S.lmode==='med'?'Média (consumo mensal)':'Detalhada (perfil hora a hora)'],['Perfil de uso',PRE[S.pre].n],
-    S.lmode==='med'?['Consumo médio',`${fmt(S.cm)} kWh/mês`]:['Demanda de pico',`${fmt(Math.max(...p.load),1)} kW`],
+    S.lmode==='med'?['Consumo médio',`${fmt(cmAvg())} kWh/mês${S.cm12?' (12 meses informados)':''}`]:['Demanda de pico',`${fmt(Math.max(...p.load),1)} kW`],
     ['Consumo anual',`${fmt(a.cons)} kWh`],['Dias úteis · fim de semana',`${fmt(S.wd)} dias/mês · ${fmt(S.wePct)}% do dia útil`],
     ['Prioridade',S.prio==='on'?'On-grid atende primeiro':'Zero grid atende primeiro'],['Margem anti-injeção',`${fmt(S.margin,1)}% da carga`],
     ['Autoconsumo · crédito',`R$ ${fmt(S.va,2)} · R$ ${fmt(S.vi,2)} por kWh`],['Custo adicional do B',`R$ ${fmt(S.cost)}`],['Créditos limitados ao consumo',S.limit?'Sim':'Não']]),{y:y1,w:hw,left:M+hw+6,left0:1,cs:{0:{fontStyle:'bold',cellWidth:30}}});
@@ -802,6 +817,7 @@ function relatorio(doc){
     {left0:1,cs:{0:{fontStyle:'bold',cellWidth:38},2:{fontStyle:'bold',cellWidth:38}}});
   const mrows=[['Irradiação (kWh/m²·dia)',...S.hsp.map(v=>fmt(v,2))],['Temperatura diurna (°C)',...S.temp.map(v=>fmt(v,1))]];
   if(S.lmode!=='med')mrows.push(['Sazonalidade da carga',...S.sz.map(v=>fmt(v,2))]);
+  else if(S.cm12)mrows.push(['Consumo (kWh)',...S.cmm.map(v=>fmt(v))]);
   tbl(['Mês',...MES],mrows,{fs:7.6,cs:{0:{fontStyle:'bold',cellWidth:38}}});
   tbl(['Carga (kW, dia útil)',...Array.from({length:12},(_,h)=>h+'h')],[['0h a 11h',...p.load.slice(0,12).map(v=>fmt(v,1))]],{fs:7.6,cs:{0:{fontStyle:'bold',cellWidth:38}}});
   tbl(['',...Array.from({length:12},(_,h)=>(h+12)+'h')],[['12h a 23h',...p.load.slice(12).map(v=>fmt(v,1))]],{fs:7.6,cs:{0:{fontStyle:'bold',cellWidth:38}}});
@@ -826,6 +842,7 @@ let tmr=null; const later=()=>{clearTimeout(tmr);tmr=setTimeout(run,180)};
 $('inputs').addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='lmode')modo();
+  if(t.id==='cm12'){if(t.checked){const v=[...Array(12)].map((_,i)=>num($('cmm'+i).value));if(v.every(x=>x===v[0])){const c=$('cm').value;for(let i=0;i<12;i++)$('cmm'+i).value=c;}}else{const v=[...Array(12)].map((_,i)=>num($('cmm'+i).value)).filter(isFinite);if(v.length===12)$('cm').value=fmt(v.reduce((a,b)=>a+b,0)/12).replace(/\./g,'');}modo();}
   if(t.id==='pre'&&PRE[t.value].we!==undefined)$('wePct').value=PRE[t.value].we;
   if(t.dataset.h!==undefined){$('pre').value='cus';}
   if(t.id==='pre'||t.id==='pk'){const pr=PRE[$('pre').value];if(pr.s){const pk=num($('pk').value)||0;pr.s.forEach((x,h)=>$('h'+h).value=String(+(x*pk).toFixed(1)).replace('.',','));}}
@@ -858,7 +875,7 @@ $('bCopy').onclick=async()=>{
   const txt=[`Estudo de geração: overload × zero grid${S.titulo?' · '+S.titulo:''}`,
   `On-grid: inversores ${S.on.inv.map(v=>fmt(v,1)+' kW').join(' + ')} · módulos ${S.on.mod.map(([q,w])=>q+' × '+fmt(w)+' Wp').join(' + ')} = ${fmt(kwpOf('on'),1)} kWp`,
   `Zero grid: inversores ${S.zg.inv.map(v=>fmt(v,1)+' kW').join(' + ')} · módulos ${S.zg.mod.map(([q,w])=>q+' × '+fmt(w)+' Wp').join(' + ')} = ${fmt(kwpOf('zg'),1)} kWp`,
-  S.lmode==='med'?`Carga: consumo médio ${fmt(S.cm)} kWh/mês, perfil ${PRE[S.pre].n}`:`Carga: perfil ${PRE[S.pre].n}, pico ${fmt(Math.max(...S.load),1)} kW`,
+  S.lmode==='med'?`Carga: consumo ${S.cm12?`mês a mês (${S.cmm.map(v=>fmt(v)).join(' · ')} kWh), média ${fmt(cmAvg())}`:`médio ${fmt(S.cm)}`} kWh/mês, perfil ${PRE[S.pre].n}`:`Carga: perfil ${PRE[S.pre].n}, pico ${fmt(Math.max(...S.load),1)} kW`,
   `A (todos os módulos no on-grid): ${fmt(cA.acOn,1)} kW, overload ${fmt(ov(cA.kwpOn,cA.acOn))}% → ${fmt(a.gen)} kWh/ano (clipping ${fmt(a.clip)} kWh, ${fmt(a.clip/a.dc*100,1)}%)`,
   `B: on-grid ${fmt(cB.acOn,1)} kW (${fmt(ov(cB.kwpOn,cB.acOn))}%) + zero grid ${fmt(cB.acZ,1)} kW (${fmt(ov(cB.kwpZ,cB.acZ))}%) → ${fmt(b.gen)} kWh/ano (clipping ${fmt(b.clip)} kWh, limitação zero grid ${fmt(b.curt)} kWh)`,
   `Diferença B − A: ${sgn(b.gen-a.gen)} kWh/ano (${sgn((b.gen-a.gen)/a.gen*100,1)}%) · ${sgn(b.val-a.val)} R$/ano`,

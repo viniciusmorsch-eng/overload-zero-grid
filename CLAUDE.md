@@ -87,7 +87,7 @@ mudança proposital no modelo alterar esse número, atualize o teste e diga isso
 - Cenários: `cfgA()` = todos os kWp no AC on-grid; `cfgB(kz)` = `kz` kWp no zero grid, o resto no
   on-grid. A varredura (`sw`) varia `kz` de 0 ao total em 40 passos + o valor atual.
 - Carga: modo **Média** (consumo mensal kWh distribuído pelo perfil escolhido — grupo B, sem
-  demanda) ou **Detalhada** (24 valores em kW + sazonalidade mensal). Ver `carga()`.
+  demanda; com `S.cm12` marcado usa os 12 consumos de `S.cmm` via `loadMonthly()` do modelo) ou **Detalhada** (24 valores em kW + sazonalidade mensal). Ver `carga()`.
 - Resultados: comparativo final lado a lado (`cmpData()`), barras de destino da energia, curva do
   dia (mês ou média anual, céu limpo ou dia médio), ganho mês a mês, varredura e balanço mensal.
 - Helpers: `num()` lê campos com vírgula decimal; `fmt()`, `sgn()`, `fE()` formatam em pt-BR;
@@ -108,7 +108,7 @@ mudança proposital no modelo alterar esse número, atualize o teste e diga isso
 
 ## Testes
 
-`npm test` precisa terminar com "10 testes do modelo passaram" e "6 testes de interface passaram".
+`npm test` precisa terminar com "12 testes do modelo passaram" e "7 testes de interface passaram".
 Capturas (desktop e celular) e o PDF gerado ficam em `test-output/` (ignorado pelo git) — olhe as
 capturas quando mudar layout.
 
@@ -116,4 +116,3 @@ capturas quando mudar layout.
 
 - Grupo B: considerar o custo de disponibilidade (30/50/100 kWh conforme a ligação) na valoração dos
   créditos quando "créditos só valem até o consumo" estiver marcado.
-- Permitir informar 12 consumos mensais no modo Média (hoje é um valor médio para todos os meses).

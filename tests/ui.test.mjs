@@ -73,6 +73,27 @@ await t('dados salvos no formato antigo são convertidos', async () => {
   await ctx.close();
 });
 
+await t('modo Média aceita 12 consumos mensais e guarda entre recargas', async () => {
+  const { pg, ctx, erros } = await nova({ w: 390 });
+  await set(pg, 'lmode', 'med'); await set(pg, 'cm', '1500'); await vivo(pg);
+  assert.equal(await pg.isVisible('#cmm0'), false);
+  await pg.evaluate(() => { const e = document.getElementById('cm12'); e.checked = true; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.equal(await pg.isVisible('#cmm0'), true); assert.equal(await pg.isVisible('#cm'), false);
+  assert.equal(await pg.inputValue('#cmm11'), '1500');
+  await set(pg, 'cmm0', '3000'); await vivo(pg);
+  assert.match(await pg.textContent('#lcI'), /1\.625 kWh/);
+  assert.equal(await pg.evaluate(() => document.documentElement.scrollWidth), 390);
+  await pg.screenshot({ path: OUT + 'consumo-12-meses.png', fullPage: true });
+  await pg.reload(); await pg.waitForTimeout(700);
+  assert.equal(await pg.isChecked('#cm12'), true); assert.equal(await pg.inputValue('#cmm0'), '3000');
+  // estado salvo antes desta opção: abre com um valor só e os 12 campos prontos com ele
+  await pg.evaluate(() => { const o = JSON.parse(localStorage.getItem('ovzg1')); delete o.cm12; delete o.cmm; o.cm = 2000; localStorage.setItem('ovzg1', JSON.stringify(o)); });
+  await pg.reload(); await pg.waitForTimeout(700);
+  assert.equal(await pg.isChecked('#cm12'), false); assert.equal(await pg.inputValue('#cmm5'), '2000');
+  assert.match(await vivo(pg), /kWh\/ano/);
+  assert.deepEqual(erros, []); await ctx.close();
+});
+
 await t('Salvar PDF gera o relatório com 4 páginas', async () => {
   const { pg, ctx, erros } = await nova();
   await set(pg, 'titulo', 'Teste automático'); await vivo(pg);
